@@ -1,5 +1,5 @@
 ---
-summary: One-page brief for a free, phone-local wedding guest list and seating planner for Jeb and his partner.
+summary: One-page brief for a free, phone-local wedding guest list and seating planner for Jeb and their partner.
 ---
 # Brief: Wedding planner
 
@@ -9,7 +9,7 @@ summary: One-page brief for a free, phone-local wedding guest list and seating p
 
 ## Who and what job
 
-Jeb and his partner, planning their own wedding. The one job: keep the guest
+Jeb and their partner, planning their own wedding. The one job: keep the guest
 list and the seating plan in one place, so they can add guests, seat them at
 tables, move them around, and add or rearrange tables as the plan changes.
 When someone hasn't RSVP'd, the plan should show a fallback (who fills the
@@ -24,13 +24,13 @@ add features to themselves.
 
 ## Success
 
-His partner chooses to use it on her phone to plan who is coming and the
+Jeb's partner chooses to use it on her phone to plan who is coming and the
 table layout, and finds it easy enough to keep using.
 
 ## Constraints
 
 - Budget: free. No paid hosting, accounts or APIs.
-- Platforms: runs natively on his partner's phone (end goal).
+- Platforms: runs natively on Jeb's partner's phone (end goal).
 - Data and accounts: everything stays on the phone. Guest names, RSVP
   status and seating only. A plan is shared by sending a file that the
   other person opens in the app. No server.
