@@ -233,3 +233,12 @@ test('merging leaves the three plans it was given alone', () => {
   mergePlans(b, mine, theirs);
   assert.deepEqual([b, mine, theirs], copies);
 });
+
+test('any list of things with ids, such as room features, merges by id', () => {
+  const b = { ...base(), roomFeatures: [{ id: 'f1', name: 'Bar', x: 0, y: 0 }, { id: 'f2', name: 'Stage', x: 9, y: 0 }] };
+  const mine = { ...b, roomFeatures: [{ ...b.roomFeatures[0], x: 4 }, { id: 'f3', name: 'Cake', x: 1, y: 1 }] };
+  const theirs = { ...b, roomFeatures: [{ ...b.roomFeatures[0], name: 'Bar 1' }, b.roomFeatures[1]] };
+  const out = mergePlans(b, mine, theirs);
+  assert.deepEqual(out.plan.roomFeatures, [{ id: 'f1', name: 'Bar 1', x: 4, y: 0 },
+    { id: 'f3', name: 'Cake', x: 1, y: 1 }]);
+});

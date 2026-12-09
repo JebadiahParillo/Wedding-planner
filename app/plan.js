@@ -467,12 +467,15 @@ function oneSeatEach(plan, theirs, field, clashes) {
 // points at a deleted Guest or Category.
 export function mergePlans(base, mine, theirs) {
   const clashes = new Set();
-  const lists = ['guests', 'tables', 'categories'];
+  // Every list of things with ids (guests, tables, categories, and any a
+  // later version adds, such as room features) merges by id.
+  const byIds = (list) => Array.isArray(list) && list.every((x) => x && typeof x.id === 'string');
+  const lists = Object.keys(theirs).filter((k) => byIds(theirs[k]) && byIds(mine[k] ?? []));
   const plan = mergeFields(base, mine, theirs, lists).value;
   plan.updatedAt = [mine.updatedAt, theirs.updatedAt].sort().at(-1) ?? null;
-  plan.categories = mergeList(base?.categories, mine.categories, theirs.categories, mergeFields, clashes);
-  plan.guests = mergeList(base?.guests, mine.guests, theirs.guests, mergeFields, clashes);
-  plan.tables = mergeList(base?.tables, mine.tables, theirs.tables, mergeTable, clashes);
+  for (const k of lists) {
+    plan[k] = mergeList(base?.[k], mine[k] ?? [], theirs[k], k === 'tables' ? mergeTable : mergeFields, clashes);
+  }
 
   const guests = new Set(plan.guests.map((g) => g.id));
   const categories = new Set(plan.categories.map((c) => c.id));
