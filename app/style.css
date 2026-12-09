@@ -62,3 +62,7 @@ header { position: relative; }
   display: flex; flex-direction: column; gap: .3rem; }
 .seat-list li { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
 button.danger { border-color: #b03a2e; color: #b03a2e; margin-right: auto; }
+#floor [data-flagged] .table { stroke: #b03a2e; stroke-width: .45; }
+#floor .seat.backup { stroke: #222; stroke-width: .25; stroke-dasharray: .4 .25; }
+#floor .seat.declined { stroke: #b03a2e; stroke-width: .35; fill-opacity: .35; }
+.seat-list select { font: inherit; font-size: 14px; max-width: 45%; }

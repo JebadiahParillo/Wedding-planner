@@ -263,14 +263,37 @@ export function setBackup(plan, tableId, seatIndex, backupId) {
   const seat = findTable(next, tableId).seats[seatIndex];
   if (!seat) throw new Error('No such seat');
   if (backupId !== null) findGuest(next, backupId);
+  if (backupId !== null && backupId === seat.guestId) {
+    throw new Error('A guest cannot be the backup for their own seat');
+  }
   seat.backupId = backupId;
   return next;
 }
 
+// Who a seat shows: its guest, or, if they said no, its backup guest while
+// that backup is unseated and hasn't said no too (so nobody shows twice).
+export function shownGuest(plan, seat) {
+  const byId = (id) => plan.guests.find((g) => g.id === id);
+  const guest = byId(seat.guestId);
+  if (!guest || guest.rsvp !== 'no') return guest ?? null;
+  const backup = byId(seat.backupId);
+  if (backup && backup.rsvp !== 'no' && !findSeat(plan, backup.id)) return backup;
+  return guest;
+}
+
+// A table is flagged while any of its seated guests has said no.
+export function tableFlagged(plan, table) {
+  return table.seats.some((s) => plan.guests.find((g) => g.id === s.guestId)?.rsvp === 'no');
+}
+
+// Who can be picked as a backup guest: unseated and not a no.
+export function backupChoices(plan) {
+  return unseatedGuests(plan).filter((g) => g.rsvp !== 'no');
+}
+
 // Confirmed = seats showing a guest who said yes; invited = seats showing anyone.
 export function tableCounts(plan, table) {
-  const byId = new Map(plan.guests.map((g) => [g.id, g]));
-  const shown = table.seats.map((s) => byId.get(s.guestId)).filter(Boolean);
+  const shown = table.seats.map((s) => shownGuest(plan, s)).filter(Boolean);
   return { confirmed: shown.filter((g) => g.rsvp === 'yes').length,
     invited: shown.length, seats: table.seats.length };
 }

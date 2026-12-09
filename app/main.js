@@ -5,7 +5,7 @@ import {
   unseatedGuests, toPlanFile, fromPlanFile, seatAt, unseatGuest, moveTable, guestColour,
   renameTable, setSeatCount, deleteTable, nextTableSpot, TABLE_STEP,
   addGuest, renameGuest, setCategory, setRsvp, deleteGuest, renameCategory, recolourCategory,
-  deleteCategory, peopleList, guestTable,
+  deleteCategory, peopleList, guestTable, shownGuest, tableFlagged, backupChoices, setBackup,
 } from './plan.js';
 
 const PLAN_KEY = 'wp.plan';
@@ -77,16 +77,27 @@ function render() {
       label.textContent = text;
       g.append(label);
     }
+    if (tableFlagged(plan, table)) g.dataset.flagged = 'true';
     table.seats.forEach((seat, i) => {
       const angle = (2 * Math.PI * i) / seats - Math.PI / 2;
       const name = guestName(seat.guestId);
+      const shown = shownGuest(plan, seat);
+      let label = name || 'empty';
+      let state = name ? 'taken' : '';
+      if (shown && shown.id !== seat.guestId) {
+        label = `${shown.name} (backup for ${name})`;
+        state = 'taken backup';
+      } else if (shown?.rsvp === 'no') {
+        label = `${name} (said no)`;
+        state = 'taken declined';
+      }
       const dot = svg('circle', {
         cx: (4 * Math.cos(angle)).toFixed(2), cy: (4 * Math.sin(angle)).toFixed(2), r: 0.8,
-        class: name ? 'seat taken' : 'seat', 'aria-label': `Seat ${i + 1}: ${name || 'empty'}`,
+        class: `seat ${state}`.trim(), 'aria-label': `Seat ${i + 1}: ${label}`,
       });
       dot.dataset.seatIndex = i;
       if (name) dot.dataset.guestId = seat.guestId;
-      const colour = guestColour(plan, seat.guestId);
+      const colour = shown && guestColour(plan, shown.id);
       if (colour) dot.style.fill = colour;
       g.append(dot);
     });
@@ -270,7 +281,21 @@ function openTableSheet(tableId) {
   list.replaceChildren();
   table.seats.forEach((seat, i) => {
     const li = document.createElement('li');
-    li.textContent = `Seat ${i + 1}: ${guestName(seat.guestId) || 'empty'}`;
+    const who = document.createElement('span');
+    const name = guestName(seat.guestId);
+    const rsvp = plan.guests.find((g) => g.id === seat.guestId)?.rsvp;
+    who.textContent = `Seat ${i + 1}: ${name || 'empty'}${rsvp === 'no' ? ' (said no)' : ''}`;
+    const backup = document.createElement('select');
+    backup.setAttribute('aria-label', `Backup for seat ${i + 1}`);
+    const choices = backupChoices(plan);
+    const current = plan.guests.find((g) => g.id === seat.backupId);
+    if (current && !choices.includes(current)) choices.unshift(current);
+    backup.replaceChildren(option('', 'No backup'),
+      ...choices.filter((g) => g.id !== seat.guestId).map((g) => option(g.id, g.name)));
+    backup.value = seat.backupId ?? '';
+    backup.disabled = !name;
+    backup.addEventListener('change', () => attempt(() => setBackup(plan, tableId, i, backup.value || null)));
+    li.append(who, backup);
     list.append(li);
   });
   $('table-sheet').hidden = false;

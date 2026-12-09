@@ -75,3 +75,19 @@ flowchart TD
   toggle([People button]) --> hide["Panel hides; Floor plan takes the width"]
   grules & gdel & crules --> save[("Autosave to wp.plan")] --> panel
 ```
+
+## RSVPs and Backup guests (#11)
+
+```mermaid
+flowchart TD
+  rsvp([Guest sheet: RSVP invited / yes / no]) --> setr["plan.js: setRsvp"]
+  backup([Edit table: Backup for seat N]) --> setb["plan.js: setBackup<br/>choices: Unseated Guests not a no (backupChoices)"]
+  setr & setb --> save[("Autosave to wp.plan")] --> draw["Draw each Seat with plan.js: shownGuest"]
+  draw --> q{"Seat's Guest said no?"}
+  q -- no --> g["Shows the Guest"]
+  q -- yes --> b{"Backup guest set, Unseated<br/>and not a no?"}
+  b -- yes --> bk["Shows the Backup guest (dashed ring)"]
+  b -- no --> dn["Shows the Guest, faded with a red ring"]
+  g & bk & dn --> counts["plan.js: tableCounts on shown Guests<br/>confirmed = yes, invited = anyone shown"]
+  q -- yes --> flag["plan.js: tableFlagged<br/>Table drawn with a red ring"]
+```
