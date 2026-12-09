@@ -9,7 +9,7 @@ import {
   restorePrevious, pasteIntoCategory, mergePlans, guestSummary,
 } from './plan.js';
 import {
-  newSyncId, newSyncKey, syncLink, parseSyncLink, syncNow, stopSharing, syncStatus,
+  newSyncId, newSyncKey, syncLink, parseSyncLink, syncNow, stopSharing, syncStatus, watchPlan,
 } from './sync.js';
 
 const PLAN_KEY = 'wp.plan';
@@ -616,6 +616,34 @@ let sync = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null');
 let syncing = null;
 let syncTimer = null;
 let syncFailed = {}; // { offline } or { error } from the last round
+let syncAgain = false; // asked for while a round was out
+let live = null; // the open socket that hears new revisions (#25)
+let liveTimer = null;
+let liveDelay = 1000;
+
+// While the app is open and synced, listen for the other phone's pushes.
+// A dropped socket retries, waiting longer each time, up to a minute.
+function watchLive() {
+  if (!sync || ON_PAGES || live || document.visibilityState !== 'visible') return;
+  const { id } = sync;
+  clearTimeout(liveTimer);
+  live = watchPlan({ pageUrl: location.href, id,
+    onRev: (rev) => {
+      liveDelay = 1000;
+      if (sync?.id === id && rev !== sync.rev) runSync();
+    },
+    onClose: () => {
+      live = null;
+      liveTimer = setTimeout(watchLive, liveDelay);
+      liveDelay = Math.min(liveDelay * 2, 60_000);
+    } });
+}
+
+function stopLive() {
+  clearTimeout(liveTimer);
+  live?.close();
+  live = null;
+}
 
 function saveSync(next) {
   sync = next;
@@ -630,6 +658,7 @@ function syncSoon() {
 
 // One round at a time; a change made during a round starts another after it.
 async function runSync() {
+  if (syncing) syncAgain = true;
   if (!sync || syncing) return syncing;
   const sent = plan;
   const { id, key, rev, dirty, base = null, waiting = 0 } = sync;
@@ -653,7 +682,8 @@ async function runSync() {
     .finally(() => {
       syncing = null;
       showSyncStatus();
-      if (sync?.dirty) syncSoon();
+      if (sync?.dirty || syncAgain) syncSoon();
+      syncAgain = false;
     });
   return syncing;
 }
@@ -679,6 +709,8 @@ $('sync-on').addEventListener('click', async () => {
   saveSync({ id: newSyncId(), key: newSyncKey(), rev: 0, dirty: true, waiting: 0 });
   openSyncSheet();
   await runSync();
+  stopLive();
+  watchLive();
 });
 // A new id and key; the old shared plan is deleted so its link stops working.
 $('sync-new').addEventListener('click', async () => {
@@ -698,6 +730,7 @@ $('sync-new').addEventListener('click', async () => {
 $('sync-stop').addEventListener('click', () => {
   closeMenu();
   saveSync(null);
+  stopLive();
   syncFailed = {};
   showSyncStatus();
   say('Sync is off on this phone. The plan stays here, and your partner can keep using the link.');
@@ -742,15 +775,26 @@ $('join-sheet').addEventListener('submit', async (event) => {
     say('');
     syncFailed = {};
     showSyncStatus();
+    stopLive();
+    watchLive();
   } catch (err) {
     say(err.message);
   }
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') runSync();
+  if (document.visibilityState === 'visible') {
+    runSync();
+    watchLive();
+  } else {
+    stopLive();
+  }
 });
-window.addEventListener('online', () => runSync());
+window.addEventListener('online', () => {
+  runSync();
+  stopLive();
+  watchLive();
+});
 
 if (ON_PAGES) {
   $('moved-link').href = APP_HOME;
@@ -760,6 +804,7 @@ if (ON_PAGES) {
 render();
 showSyncStatus();
 runSync();
+watchLive();
 // A Sync link opened in this browser offers to join it.
 if (!sync && !ON_PAGES && /#sync=/.test(location.hash)) {
   $('join-link').value = location.href;

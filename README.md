@@ -44,12 +44,13 @@ with scopes #8 to #12. What works:
   without dragging.
 - Menu: Share plan, Open plan (keeps the Previous plan), Categories,
   Restore previous plan, and when the plan was last shared.
-- Live sync (#21 to #23; only on the Cloudflare address for now):
+- Live sync (#21 to #25):
   Turn on sync gives a Sync link; Join sync on the other phone takes it.
   New sync link replaces a leaked one (the old one stops working); Stop sync
   on this phone keeps the plan and stops syncing; the menu says "Synced 2
   min ago" or "Offline, 3 changes waiting". Only a phone with the link can
-  change the shared plan. The
+  change the shared plan. While both phones are open, a change on one shows
+  up on the other straight away. The
   plan is encrypted on the phone before it leaves, so the server can't read
   it. Each phone syncs on change, on open and when back online. If both
   changed the plan at once, the edits are merged: a change on one phone is

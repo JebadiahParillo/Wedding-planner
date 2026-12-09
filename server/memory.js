@@ -12,7 +12,14 @@ export function memoryPlans(Store) {
           put: async (k, v) => { data.set(k, structuredClone(v)); },
           delete: async (k) => data.delete(k),
         };
-        objects.set(id, new Store({ storage }));
+        // Open sockets, as Cloudflare's hibernation API keeps them.
+        const sockets = new Set();
+        const ctx = { storage,
+          acceptWebSocket: (ws) => sockets.add(ws),
+          getWebSockets: () => [...sockets].filter((ws) => !ws.closed) };
+        const store = new Store(ctx);
+        store.ctx = ctx;
+        objects.set(id, store);
       }
       return objects.get(id);
     },

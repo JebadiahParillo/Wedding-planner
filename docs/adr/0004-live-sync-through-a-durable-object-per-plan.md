@@ -40,6 +40,10 @@ one plan document. Chosen by Jeb, 2026-12-09 ([pitch](../pitches/live-sync.md),
   `plan.js` keeps a change made on one phone, keeps the already-synced one
   where both changed the same field, and lets a delete beat an edit. Its own
   **Plan** from before the merge becomes the **Previous plan**.
+- Live updates (#25) are a nicety on top: a WebSocket per open phone, which
+  the Durable Object accepts with the hibernation API and tells `{ rev }`
+  after each push. An iPhone drops it when the app sleeps, so pulling on
+  open, on return and on reconnect stays the real guarantee.
 - Anyone holding the **Sync link** can read and change the **Plan**; it is
   shared once, between the two phones. Losing every copy of it means the
   server copy can't be read; the **Plan file** stays as the manual backup.

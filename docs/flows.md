@@ -116,7 +116,7 @@ flowchart LR
   sheet -- Escape --> closed["Sheet and menu close"]
 ```
 
-## Live sync (#21, #22, #23)
+## Live sync (#21 to #25)
 
 Turn on sync on one phone, paste the **Sync link** into Join sync on the
 other. After that each phone syncs on every change, on open, on return to
@@ -133,6 +133,7 @@ flowchart TD
   ok -- yes --> prev1[("This phone's plan<br/>to wp.previous")] --> show["Show the shared plan"]
   change["Any change"] --> dirty[("wp.sync dirty")] --> round
   open["Open, return to the app,<br/>back online"] --> round
+  live["WebSocket while open:<br/>the other phone pushed rev n"] --> round
   round{"Changes to push?"} -- yes --> push["PUT /sync/id<br/>{ baseRev, encrypted plan }"]
   round -- no --> pull["GET /sync/id"] --> newer{"Newer revision?"}
   newer -- yes --> show

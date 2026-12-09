@@ -162,6 +162,24 @@ test('stop sync on this phone keeps the plan and stops syncing', async ({ page }
   await expect(page.getByRole('button', { name: 'Turn on sync' })).toBeVisible();
 });
 
+// Scope #25: while both phones are open, a change shows up on the other
+// straight away, with no reload or return to the app.
+test('a change on one open phone appears on the other without a reload', async ({ browser }, testInfo) => {
+  const a = await phone(browser, testInfo.project.use);
+  const b = await phone(browser, testInfo.project.use);
+  const link = await turnOnSync(a.page);
+  await joinSync(b.page, link);
+  await expect(tables(b.page)).toHaveCount(0);
+
+  await addTable(a.page);
+  await expect(tables(b.page)).toHaveCount(1);
+  await pasteGuests(b.page, 'Ada', 'Friends');
+  await expect(panel(a.page)).toContainText('Ada');
+
+  await a.context.close();
+  await b.context.close();
+});
+
 test('a link that isn\'t a sync link is refused', async ({ page }) => {
   await page.goto('./');
   await menu(page);
