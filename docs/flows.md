@@ -114,7 +114,7 @@ flowchart LR
   sheet -- Escape --> closed["Sheet and menu close"]
 ```
 
-## Live sync (#21)
+## Live sync (#21, #22)
 
 Turn on sync on one phone, paste the **Sync link** into Join sync on the
 other. After that each phone syncs on every change, on open, on return to
@@ -137,6 +137,21 @@ flowchart TD
   newer -- no --> done["Status: Synced at …"]
   push --> rev{"Durable Object:<br/>baseRev current?"}
   rev -- yes --> done
-  rev -- "no (409)" --> lost[("This phone's plan<br/>to wp.previous")] --> theirs["Show the other phone's plan<br/>and say so"]
+  rev -- "no (409): the other<br/>phone pushed first" --> merge["plan.js: mergePlans(base, mine, theirs)"]
+  merge --> prev2[("This phone's plan<br/>to wp.previous")] --> merged["Show the merged plan;<br/>name any clash"] --> dirty
   push -. offline .-> wait["Status: Offline;<br/>retry on open or reconnect"]
+```
+
+How `mergePlans` decides, per **Guest**, **Table**, **Seat** and **Category**,
+field by field (so a rename on one phone and an RSVP on the other both stay):
+
+```mermaid
+flowchart TD
+  f["One field of one Guest, Table,<br/>Seat or Category"] --> del{"Deleted on<br/>either phone?"}
+  del -- yes --> gone["Deleted (an edit on the<br/>other phone is a clash)"]
+  del -- no --> who{"Changed on which phone?"}
+  who -- "one" --> one["That phone's change"]
+  who -- "both, differently" --> both["The other phone's change,<br/>already synced; a clash"]
+  who -- "neither, or both the same" --> same["Unchanged"]
+  gone & one & both & same --> rules["Rules back in place: one Seat per Guest<br/>and per Backup guest (the synced one stays),<br/>nothing points at a deleted Guest or Category,<br/>a Table keeps every filled Seat"]
 ```

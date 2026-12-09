@@ -43,7 +43,9 @@ flowchart LR
   In: `<input type="file">` behind "Open plan".
 - **Sync module** (`sync.js`): makes the **Sync link** (plan id and AES-GCM
   key after `#`), encrypts the plan before it leaves the phone, and runs one
-  push or pull. No DOM and no storage; `main.js` keeps `wp.sync` and calls it.
+  push or pull. When the other phone pushed first, it merges the two with
+  `mergePlans(base, mine, theirs)` from `plan.js`, where base is the plan as
+  both phones last agreed on it. No DOM and no storage; `main.js` keeps `wp.sync` and calls it.
 - **Cloudflare Worker** (`server/worker.js`): `/sync/<id>` goes to that
   plan's Durable Object, which keeps `{ rev, data }` and refuses a push made
   on an old revision; everything else is the app's files. `scripts/serve.js`
@@ -114,8 +116,8 @@ Where it lives, all in `localStorage` on the Pages origin:
 | Key | Holds |
 | --- | ----- |
 | `wp.plan` | the current plan, written after every change |
-| `wp.previous` | the plan as it was before the last "Open plan", "Join sync", or a sync the other phone won |
-| `wp.sync` | `{ id, key, rev, dirty }` while sync is on: the plan's id and key, the last revision seen, and whether this phone has changes to push |
+| `wp.previous` | the plan as it was before the last "Open plan", "Join sync", or a sync that merged in the other phone's edits |
+| `wp.sync` | `{ id, key, rev, base, dirty }` while sync is on: the plan's id and key, the last revision seen, the plan at that revision (the base for a merge), and whether this phone has changes to push |
 
 On the Worker, each plan's Durable Object stores `{ rev, data }`, where
 `data` is `base64url(iv).base64url(AES-GCM ciphertext)` of the plan JSON.

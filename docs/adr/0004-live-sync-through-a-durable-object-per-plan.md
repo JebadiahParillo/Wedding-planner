@@ -27,8 +27,11 @@ one plan document. Chosen by Jeb, 2026-12-09 ([pitch](../pitches/live-sync.md),
 
 ## Consequences
 
-- Until the merge scope (#22), the phone that pushes second loses: it takes
-  the other phone's **Plan** and keeps its own as the **Previous plan**.
+- The phone that pushes second merges (#22): it keeps the **Plan** both
+  phones last agreed on as the base, and `mergePlans(base, mine, theirs)` in
+  `plan.js` keeps a change made on one phone, keeps the already-synced one
+  where both changed the same field, and lets a delete beat an edit. Its own
+  **Plan** from before the merge becomes the **Previous plan**.
 - Anyone holding the **Sync link** can read and change the **Plan**; it is
   shared once, between the two phones. Losing every copy of it means the
   server copy can't be read; the **Plan file** stays as the manual backup.

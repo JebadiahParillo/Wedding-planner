@@ -38,12 +38,14 @@ with scopes #8 to #12. What works:
   without dragging.
 - Menu: Share plan, Open plan (keeps the Previous plan), Categories,
   Restore previous plan, and when the plan was last shared.
-- Live sync (first scope, #21; only on the Cloudflare address for now):
+- Live sync (#21, #22; only on the Cloudflare address for now):
   Turn on sync gives a Sync link; Join sync on the other phone takes it. The
   plan is encrypted on the phone before it leaves, so the server can't read
-  it. Each phone syncs on change, on open and when back online; if both
-  changed at once, the second keeps the other's plan and its own becomes the
-  Previous plan (merging comes in #22).
+  it. Each phone syncs on change, on open and when back online. If both
+  changed the plan at once, the edits are merged: a change on one phone is
+  kept, a change to the same thing on both keeps the one synced first and
+  says so, and a delete beats an edit. The plan from before the merge is the
+  Previous plan.
 
 Still to check on the iPhone (see the pitch's spikes): drag feel, 20 Tables
 legible, `.json` in the share sheet, the Files picker, the home-screen app

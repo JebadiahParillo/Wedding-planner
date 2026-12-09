@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import worker, { PlanStore } from '../server/worker.js';
 import { memoryPlans } from '../server/memory.js';
 import { newSyncId, newSyncKey, syncLink, parseSyncLink, syncNow } from '../app/sync.js';
-import { emptyPlan, addTable } from '../app/plan.js';
+import { emptyPlan, addTable, renameTable, pasteGuests } from '../app/plan.js';
 
 // A fetch that talks to the real worker code, in memory.
 function server() {
@@ -59,8 +59,9 @@ test('the wrong key cannot read the plan', async () => {
 test('turning sync on pushes the plan as revision 1', async () => {
   const fetchFn = server();
   const id = newSyncId();
-  const out = await syncNow({ fetchFn, id, key: KEY, rev: 0, dirty: true, plan: plan('Mine') });
-  assert.deepEqual(out, { rev: 1, plan: null, lost: null });
+  const mine = plan('Mine');
+  const out = await syncNow({ fetchFn, id, key: KEY, rev: 0, dirty: true, plan: mine });
+  assert.deepEqual(out, { rev: 1, base: mine, plan: null, previous: null, clashes: [], dirty: false });
 });
 
 test('a phone with no changes pulls the other phone\'s plan', async () => {
@@ -70,27 +71,69 @@ test('a phone with no changes pulls the other phone\'s plan', async () => {
   const out = await syncNow({ fetchFn, id, key: KEY, rev: 0, dirty: false, plan: emptyPlan() });
   assert.equal(out.rev, 1);
   assert.equal(out.plan.tables[0].name, 'From A');
-  assert.equal(out.lost, null);
+  assert.deepEqual(out.base, out.plan);
+  assert.equal(out.previous, null);
 });
 
 test('a phone already up to date gets nothing new', async () => {
   const fetchFn = server();
   const id = newSyncId();
   await syncNow({ fetchFn, id, key: KEY, rev: 0, dirty: true, plan: plan('A') });
-  const out = await syncNow({ fetchFn, id, key: KEY, rev: 1, dirty: false, plan: plan('A') });
-  assert.deepEqual(out, { rev: 1, plan: null, lost: null });
+  const out = await syncNow({ fetchFn, id, key: KEY, rev: 1, dirty: false, plan: plan('A'),
+    base: plan('A') });
+  assert.equal(out.rev, 1);
+  assert.equal(out.plan, null);
 });
 
-test('a push the other phone beat takes theirs and hands back ours as lost', async () => {
+// Scope #22: a refused push merges instead of losing this phone's edits.
+test('a push the other phone beat merges both, keeps mine as previous, and pushes again', async () => {
   const fetchFn = server();
   const id = newSyncId();
-  await syncNow({ fetchFn, id, key: KEY, rev: 0, dirty: true, plan: plan('A') });
-  await syncNow({ fetchFn, id, key: KEY, rev: 1, dirty: true, plan: plan('A then B') });
-  const mine = plan('A then C');
-  const out = await syncNow({ fetchFn, id, key: KEY, rev: 1, dirty: true, plan: mine });
+  const base = pasteGuests(plan('Table 1'), 'Ada', null);
+  await syncNow({ fetchFn, id, key: KEY, rev: 0, dirty: true, plan: base });
+  const theirs = renameTable(base, base.tables[0].id, 'Top table');
+  await syncNow({ fetchFn, id, key: KEY, rev: 1, dirty: true, plan: theirs, base });
+  const mine = pasteGuests(base, 'Bo', null);
+
+  const out = await syncNow({ fetchFn, id, key: KEY, rev: 1, dirty: true, plan: mine, base });
   assert.equal(out.rev, 2);
-  assert.equal(out.plan.tables[0].name, 'A then B');
-  assert.deepEqual(out.lost, mine);
+  assert.deepEqual(out.base, theirs);
+  assert.equal(out.plan.tables[0].name, 'Top table');
+  assert.deepEqual(out.plan.guests.map((g) => g.name), ['Ada', 'Bo']);
+  assert.deepEqual(out.previous, mine);
+  assert.deepEqual(out.clashes, []);
+  assert.equal(out.dirty, true);
+
+  const again = await syncNow({ fetchFn, id, key: KEY, rev: out.rev, dirty: true, plan: out.plan,
+    base: out.base });
+  assert.deepEqual(again, { rev: 3, base: out.plan, plan: null, previous: null, clashes: [],
+    dirty: false });
+});
+
+test('a merge names what both phones changed', async () => {
+  const fetchFn = server();
+  const id = newSyncId();
+  const base = plan('Table 1');
+  await syncNow({ fetchFn, id, key: KEY, rev: 0, dirty: true, plan: base });
+  await syncNow({ fetchFn, id, key: KEY, rev: 1, dirty: true, base,
+    plan: renameTable(base, base.tables[0].id, 'Theirs') });
+  const out = await syncNow({ fetchFn, id, key: KEY, rev: 1, dirty: true, base,
+    plan: renameTable(base, base.tables[0].id, 'Mine') });
+  assert.equal(out.plan.tables[0].name, 'Theirs');
+  assert.deepEqual(out.clashes, ['Theirs']);
+});
+
+test('a merge that only takes theirs has nothing to push', async () => {
+  const fetchFn = server();
+  const id = newSyncId();
+  const base = plan('Table 1');
+  await syncNow({ fetchFn, id, key: KEY, rev: 0, dirty: true, plan: base });
+  const theirs = renameTable(base, base.tables[0].id, 'Theirs');
+  await syncNow({ fetchFn, id, key: KEY, rev: 1, dirty: true, base, plan: theirs });
+  const out = await syncNow({ fetchFn, id, key: KEY, rev: 1, dirty: true, base, plan: base });
+  assert.deepEqual(out.plan, theirs);
+  assert.equal(out.dirty, false);
+  assert.equal(out.previous, null);
 });
 
 test('joining a plan nobody has pushed is refused', async () => {

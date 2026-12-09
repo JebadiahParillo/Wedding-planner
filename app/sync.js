@@ -63,24 +63,44 @@ async function send(fetchFn, url, init) {
   }
 }
 
+import { mergePlans } from './plan.js';
+
+// Two plans hold the same Guests, Tables and Categories (when each was
+// last changed doesn't count).
+const sameContent = (a, b) => JSON.stringify({ ...a, updatedAt: null })
+  === JSON.stringify({ ...b, updatedAt: null });
+
 // One round with the server. Pushes when this phone changed the plan since
-// the last sync, otherwise pulls. Returns the new revision, the plan to show
-// (null when this phone's plan is already the latest), and the plan this
-// phone lost because the other phone pushed first (null when nothing was).
-export async function syncNow({ fetchFn = fetch, id, key, rev, dirty, plan }) {
+// the last sync, otherwise pulls. base is the plan as it was at revision rev,
+// which both phones last agreed on. When the other phone pushed first, the
+// two plans are merged (mergePlans) and the merge still has to be pushed.
+// Returns:
+//   rev, base   what to remember for the next round
+//   plan        the plan to show, or null when this phone's is the latest
+//   previous    this phone's plan before a merge changed it, or null
+//   clashes     names of what both phones changed, where theirs was kept
+//   dirty       true when the plan to show still has to be pushed
+export async function syncNow({ fetchFn = fetch, id, key, rev, dirty, plan, base = null }) {
   const url = `sync/${id}`;
+  const done = { previous: null, clashes: [], dirty: false };
   if (dirty) {
     const res = await send(fetchFn, url, { method: 'PUT',
       body: JSON.stringify({ baseRev: rev, data: await encrypt(key, plan) }) });
-    if (res.ok) return { rev: (await res.json()).rev, plan: null, lost: null };
+    if (res.ok) return { rev: (await res.json()).rev, base: plan, plan: null, ...done };
     if (res.status !== 409) throw new Error(`Sync failed (${res.status})`);
-    const theirs = await res.json();
-    return { rev: theirs.rev, plan: await decrypt(key, theirs.data), lost: plan };
+    const saved = await res.json();
+    const theirs = await decrypt(key, saved.data);
+    const merged = mergePlans(base, plan, theirs);
+    const changedMine = !sameContent(merged.plan, plan) && !sameContent(plan, base ?? {});
+    return { rev: saved.rev, base: theirs, plan: merged.plan,
+      previous: changedMine ? plan : null, clashes: merged.clashes,
+      dirty: !sameContent(merged.plan, theirs) };
   }
   const res = await send(fetchFn, url);
   if (res.status === 404) throw new Error('No shared plan at that sync link.');
   if (!res.ok) throw new Error(`Sync failed (${res.status})`);
-  const theirs = await res.json();
-  if (theirs.rev === rev) return { rev, plan: null, lost: null };
-  return { rev: theirs.rev, plan: await decrypt(key, theirs.data), lost: null };
+  const saved = await res.json();
+  if (saved.rev === rev) return { rev, base, plan: null, ...done };
+  const theirs = await decrypt(key, saved.data);
+  return { rev: saved.rev, base: theirs, plan: theirs, ...done };
 }

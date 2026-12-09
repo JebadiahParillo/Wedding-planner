@@ -6,13 +6,13 @@ import {
   renameTable, setSeatCount, deleteTable, nextTableSpot, TABLE_STEP,
   addGuest, renameGuest, setCategory, setRsvp, deleteGuest, renameCategory, recolourCategory,
   deleteCategory, peopleList, guestTable, shownGuest, tableFlagged, backupChoices, setBackup,
-  restorePrevious, pasteIntoCategory,
+  restorePrevious, pasteIntoCategory, mergePlans,
 } from './plan.js';
 import { newSyncId, newSyncKey, syncLink, parseSyncLink, syncNow } from './sync.js';
 
 const PLAN_KEY = 'wp.plan';
 const PREVIOUS_KEY = 'wp.previous';
-const SYNC_KEY = 'wp.sync'; // { id, key, rev, dirty } while sync is on
+const SYNC_KEY = 'wp.sync'; // { id, key, rev, base, dirty } while sync is on
 const COLOURS = ['#c0392b', '#2471a3', '#229954', '#b9770e', '#7d3c98', '#17a589'];
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -550,21 +550,20 @@ function syncSoon() {
 async function runSync() {
   if (!sync || syncing) return syncing;
   const sent = plan;
-  const { id, key, rev, dirty } = sync;
-  syncing = syncNow({ id, key, rev, dirty, plan: sent })
+  const { id, key, rev, dirty, base = null } = sync;
+  syncing = syncNow({ id, key, rev, dirty, plan: sent, base })
     .then((out) => {
       if (!sync || sync.id !== id) return;
       const changedSince = plan !== sent;
-      if (out.lost) {
-        localStorage.setItem(PREVIOUS_KEY, JSON.stringify(out.lost));
-        say('Your partner changed the plan at the same time. Theirs was kept; yours is the previous plan in the menu.');
+      if (out.previous) localStorage.setItem(PREVIOUS_KEY, JSON.stringify(out.previous));
+      if (out.clashes.length) {
+        say(`Your partner also changed ${listNames(out.clashes)}; their change was kept. `
+          + 'Your plan from before is the previous plan in the menu.');
       }
-      if (out.plan && !changedSince) show(out.plan);
-      // Edited while the round was out: keep the old revision so the next
-      // push is checked against what the other phone sent.
-      const behind = out.plan && changedSince;
-      saveSync({ id, key, rev: behind ? rev : out.rev, dirty: changedSince });
-      syncText = `Synced at ${new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+      // Edits made while the round was out are merged onto what came back.
+      if (out.plan) show(changedSince ? mergePlans(sent, plan, out.plan).plan : out.plan);
+      saveSync({ id, key, rev: out.rev, base: out.base, dirty: out.dirty || changedSince });
+      syncText = sync.dirty ? 'Changes waiting to sync' : `Synced at ${new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
     })
     .catch((err) => { syncText = err.message; })
     .finally(() => {
@@ -573,6 +572,10 @@ async function runSync() {
       if (sync?.dirty) syncSoon();
     });
   return syncing;
+}
+
+function listNames(names) {
+  return names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 }
 
 function showSyncStatus() {
@@ -626,7 +629,7 @@ $('join-sheet').addEventListener('submit', async (event) => {
     const { id, key } = parseSyncLink($('join-link').value);
     const out = await syncNow({ id, key, rev: 0, dirty: false, plan });
     localStorage.setItem(PREVIOUS_KEY, JSON.stringify(plan));
-    saveSync({ id, key, rev: out.rev, dirty: false });
+    saveSync({ id, key, rev: out.rev, base: out.base, dirty: false });
     show(out.plan);
     $('join-sheet').hidden = true;
     say('');
