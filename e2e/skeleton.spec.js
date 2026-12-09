@@ -22,7 +22,7 @@ async function dragTo(page, from, to) {
   await page.mouse.up();
 }
 
-test('paste, seat, persist, share, open and work offline', async ({ page, context }) => {
+test('paste, seat, persist, share and open a plan', async ({ page, context }) => {
   await page.goto('./');
   await expect(page.getByRole('heading', { name: 'Seating plan' })).toBeVisible();
 
@@ -63,7 +63,38 @@ test('paste, seat, persist, share, open and work offline', async ({ page, contex
   await expect(page.locator('[data-table-id]').first()).toContainText('0/8 · 1/8');
   await expect(panel.getByRole('listitem')).toHaveText(['Bob', 'Cat']);
 
-  // Offline: once the service worker has the app, it opens without a network.
+});
+
+async function seatOneGuest(page) {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Paste list' }).click();
+  await page.getByLabel('Names, one per line').fill('Ann');
+  await page.getByRole('button', { name: 'Add guests' }).click();
+  await page.getByRole('button', { name: 'Add table' }).click();
+  await dragTo(page, page.getByRole('region', { name: 'Unseated guests' }).getByText('Ann'),
+    page.locator('[data-table-id]').first());
+  await expect(page.locator('[data-table-id]').first()).toContainText('0/8 · 1/8');
+}
+
+test('the service worker controls the app and caches every app file', async ({ page }) => {
+  await seatOneGuest(page);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  const cached = await page.evaluate(async () => {
+    const cache = await caches.open((await caches.keys())[0]);
+    return (await cache.keys()).map((r) => new URL(r.url).pathname);
+  });
+  for (const path of ['/', '/index.html', '/style.css', '/main.js', '/plan.js',
+    '/manifest.webmanifest', '/icons/apple-touch-icon.png']) {
+    expect(cached).toContain(path);
+  }
+});
+
+// Playwright's WebKit can't reload offline through a service worker ("WebKit
+// encountered an internal error"), so this runs in the Chromium project.
+test('opens offline once the service worker has the app @chromium', async ({ page, context }) => {
+  await seatOneGuest(page);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
   await page.waitForFunction(() => navigator.serviceWorker.controller);

@@ -27,6 +27,8 @@ docs/architecture.md and docs/adr/. Words: GLOSSARY.md (use them in code and UI)
 - Cloud sessions can't download WebKit. There, run E2E_BROWSER=chromium
   scripts/check; CI always runs WebKit, so a WebKit-only failure shows up
   only in CI.
+- Tests tagged @chromium run in Chromium even in CI: Playwright's WebKit
+  can't reload offline through a service worker.
 - @playwright/test is pinned to 1.63.0 to match the browsers preinstalled in
   cloud sessions. Bump it and CI together.
 - A new file in app/ must be added to FILES in app/sw.js or it won't work offline.

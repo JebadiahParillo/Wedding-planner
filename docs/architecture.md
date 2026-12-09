@@ -118,8 +118,11 @@ No APIs, keys or accounts. The design leans on the platform and the host.
 - **App page**: the page itself, driven by Playwright WebKit as an iPhone
   (touch, 390×664). Storage and the share sheet are the only things stubbed:
   `navigator.share` is replaced so the test can catch the file.
-- **Service worker**: Playwright loads the page, sets the context offline,
-  reloads, and checks the floor plan still draws.
+- **Service worker**: in WebKit, Playwright checks the worker controls the
+  page and has every app file cached. Playwright's WebKit can't reload
+  offline through a service worker ("internal error", seen in CI on PR #6),
+  so the offline reload itself runs in Chromium at the same iPhone size
+  (tests tagged `@chromium`). The real offline check is Jeb's iPhone.
 - **Walking skeleton, end to end**: one Playwright test that loads the app,
   pastes three guests into a category, adds a table, drags a guest onto it,
   sees "0/8 · 1/8", reloads and finds them still seated, exports a file,
