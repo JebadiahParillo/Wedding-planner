@@ -39,15 +39,17 @@ docs/architecture.md and docs/adr/. Words: GLOSSARY.md (use them in code and UI)
   on Pages and at / on the Worker.
 - server/ must stay plain JS with no imports from npm or cloudflare:*, so
   node --test and scripts/serve.js can run it; wrangler.jsonc wires it up.
-- Sync only works on the Worker's address; on Pages, /sync/ is a 404.
+- Sync only works on the Worker's address; on Pages, /sync/ is a 404, so
+  the app hides sync there.
 
 # Decisions made outside the repo
-- Repo is public so GitHub Pages is free (Jeb, 2026-12-09). Never put a
+- Repo is public, first for free GitHub Pages (Jeb, 2026-12-09). Never put a
   guest list, a real plan file or anything personal in the repo.
-- Deploy: merging to main deploys to https://jebadiahparillo.github.io/Wedding-planner/
-  via .github/workflows/pages.yml, and to the Cloudflare Worker via
-  .github/workflows/worker.yml (secrets CLOUDFLARE_API_TOKEN and
-  CLOUDFLARE_ACCOUNT_ID, added by Jeb 2026-12-09). Merging is Jeb's call.
+- Deploy: merging to main deploys the app and sync to the Cloudflare Worker at
+  https://wedding-planner.weddingplannerjs.workers.dev/ via .github/workflows/worker.yml
+  (secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, added by Jeb
+  2026-12-09; ADR 0005). pages.yml keeps the old Pages address, which only
+  says the app moved (APP_HOME in main.js). Merging is Jeb's call.
 - Live sync is bet first, before table shapes (Jeb, 2026-12-09).
 - Tracker: GitHub Issues on this repo (.claude/tracker.md).
 

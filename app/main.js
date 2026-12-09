@@ -14,6 +14,10 @@ import {
 
 const PLAN_KEY = 'wp.plan';
 const PREVIOUS_KEY = 'wp.previous';
+// Where the app lives since #24 (the Cloudflare Worker). The old copy on
+// GitHub Pages points here; sync can't work there.
+const APP_HOME = 'https://wedding-planner.weddingplannerjs.workers.dev/';
+const ON_PAGES = location.hostname.endsWith('.github.io');
 const SYNC_KEY = 'wp.sync'; // { id, key, rev, base, dirty, waiting, syncedAt } while sync is on
 const COLOURS = ['#c0392b', '#2471a3', '#229954', '#b9770e', '#7d3c98', '#17a589'];
 const SVG = 'http://www.w3.org/2000/svg';
@@ -583,7 +587,8 @@ function listNames(names) {
 }
 
 function showSyncStatus() {
-  $('sync-on').hidden = Boolean(sync);
+  $('sync-join').hidden = ON_PAGES;
+  $('sync-on').hidden = Boolean(sync) || ON_PAGES;
   for (const id of ['sync-show', 'sync-new', 'sync-stop', 'sync-status']) $(id).hidden = !sync;
   if (sync) $('sync-status').textContent = syncStatus({ ...sync, ...syncFailed });
 }
@@ -671,11 +676,16 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('online', () => runSync());
 
+if (ON_PAGES) {
+  $('moved-link').href = APP_HOME;
+  $('moved-link').textContent = APP_HOME.replace(/^https:\/\//, '').replace(/\/$/, '');
+  $('moved').hidden = false;
+}
 render();
 showSyncStatus();
 runSync();
 // A Sync link opened in this browser offers to join it.
-if (!sync && /#sync=/.test(location.hash)) {
+if (!sync && !ON_PAGES && /#sync=/.test(location.hash)) {
   $('join-link').value = location.href;
   $('join-sheet').hidden = false;
 }

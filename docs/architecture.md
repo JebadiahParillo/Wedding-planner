@@ -1,5 +1,5 @@
 ---
-summary: Architecture for the Wedding Planner MVP, a no-build offline web app on the iPhone home screen, served from GitHub Pages, data in the phone's localStorage.
+summary: Architecture for the Wedding Planner MVP, a no-build offline web app on the iPhone home screen, served from a Cloudflare Worker that also runs live sync, data in the phone's localStorage.
 ---
 # Architecture: Wedding Planner
 
@@ -14,8 +14,9 @@ summary: Architecture for the Wedding Planner MVP, a no-build offline web app on
 One static web app, one process (the page), plus a service worker so it opens
 offline. For live sync, a Cloudflare Worker keeps one encrypted copy of the
 plan per Couple ([ADR 0004](adr/0004-live-sync-through-a-durable-object-per-plan.md));
-it never sees a guest's name. GitHub Pages and the Worker both hand out the
-app files until the app moves to the Worker (#24).
+it never sees a guest's name. The same Worker serves the app files
+([ADR 0005](adr/0005-host-the-app-on-the-cloudflare-worker.md)); the old
+GitHub Pages copy only points to it.
 
 ```mermaid
 flowchart LR
@@ -24,7 +25,8 @@ flowchart LR
   ui --> store[("Phone storage<br/>localStorage: the plan<br/>and the previous plan")]
   ui <--> os["iOS share sheet<br/>and Files picker<br/>owns: moving plan files"]
   sw["Service worker<br/>owns: offline copy of the app"] -. serves app files .-> ui
-  pages["GitHub Pages<br/>owns: hosting the app files"] --> sw
+  worker -- app files --> sw
+  pages["GitHub Pages (old address)<br/>only says the app has moved"]
   ui <--> syncmod["Sync module (sync.js)<br/>owns: sync link, encryption,<br/>push and pull"]
   syncmod <--> worker["Cloudflare Worker + Durable Object<br/>one per plan: rev + encrypted plan<br/>also serves the app files"]
 ```
@@ -72,7 +74,7 @@ framework, no runtime dependencies. See [ADR 0001](adr/0001-no-build-web-app-on-
 | Logic tests | `node --test` (built into Node 22) on `plan.js` | No dependency; stable since Node 20 | Vitest or Jest (dependencies for what Node already does) |
 | End-to-end tests | Playwright projects: iPhone 13 (WebKit, touch), Pixel 7 (Chromium, touch), Desktop Chrome, Desktop Firefox, Desktop Safari (WebKit) | Every platform the Couple might use (Android and desktop added by Jeb, 2026-12-09); the one dev dependency | No e2e (drag and offline would only be tested by hand) |
 | Desktop input | Same Pointer Events path for the mouse; Tab focuses Tables and name chips, Enter or Space opens their sheet, Escape closes sheets; the Guest sheet's Table picker seats a Guest without dragging | Mac and PC use, and a keyboard path for anyone who can't drag | |
-| Host | GitHub Pages, deployed by GitHub Actions from `app/` on `main` | Free, HTTPS, already in the brief. Needs the repo public on the free plan (Jeb chose public, 2026-12-09) | Cloudflare Pages or Netlify (another account) |
+| Host | The Cloudflare Worker that runs live sync, serving `app/` as static files ([ADR 0005](adr/0005-host-the-app-on-the-cloudflare-worker.md)); deployed by GitHub Actions on `main` | One address for the app and sync, so no CORS and the CSP stays `'self'`; free | GitHub Pages (the MVP's host; sync would be a second origin) |
 
 ## Data
 
@@ -113,7 +115,7 @@ Rules the plan module enforces (and tests):
   of" the seat count. The guest list is a working list: everyone on it counts
   as invited until their RSVP changes (Jeb, 2026-12-09).
 
-Where it lives, all in `localStorage` on the Pages origin:
+Where it lives, all in `localStorage` on the app's origin (one per address, which is why moving host is done by **Plan file**):
 
 | Key | Holds |
 | --- | ----- |
@@ -196,18 +198,18 @@ repository Actions secret. The design leans on the platform and the host.
 
 ## Deploy
 
-- **Where**: GitHub Pages, `https://jebadiahparillo.github.io/Wedding-planner/`.
-  All paths in the app are relative, so it works under that sub-path; the
-  manifest's `start_url` and `scope` are `./`, and the worker at
-  `app/sw.js` controls the whole app.
-- **How**: on push to `main`, a GitHub Actions workflow runs the checks,
-  writes the commit SHA into `sw.js`'s cache name, and publishes `app/` with
-  `actions/upload-pages-artifact` and `actions/deploy-pages`. No build step.
-- **Cloudflare** (live sync, ADR 0004): on push to `main`,
-  `.github/workflows/worker.yml` runs the same checks, stamps `sw.js`, and
-  runs `wrangler deploy` (`cloudflare/wrangler-action@v4`, config in
-  `wrangler.jsonc`) to `wedding-planner.<account>.workers.dev`. Sync works
-  only there until #24 moves the app.
+- **Where**: the Cloudflare Worker, `https://wedding-planner.weddingplannerjs.workers.dev/`
+  ([ADR 0005](adr/0005-host-the-app-on-the-cloudflare-worker.md)). All paths
+  in the app are relative; the manifest's `start_url` and `scope` are `./`,
+  and the worker at `app/sw.js` controls the whole app.
+- **How**: on push to `main`, `.github/workflows/worker.yml` runs the
+  checks, writes the commit SHA into `sw.js`'s cache name, and runs
+  `wrangler deploy` (`cloudflare/wrangler-action@v4`, config in
+  `wrangler.jsonc`). No build step.
+- **Old address**: `.github/workflows/pages.yml` still publishes `app/` to
+  `https://jebadiahparillo.github.io/Wedding-planner/`, where the app shows
+  "The app has moved" with the new address and hides sync. Delete the
+  workflow once both phones have moved.
 - **Roll back**: revert the commit on `main` and push; the workflow deploys
   the previous files under a new cache name. Phones pick it up on the next
   launch with a connection. The plan in storage is untouched, and the format
