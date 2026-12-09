@@ -30,7 +30,7 @@ test('paste, seat, persist, share and open a plan', async ({ page, context }) =>
   // Paste three guests into a new category.
   await page.getByRole('button', { name: 'Paste list' }).click();
   await page.getByLabel('Names, one per line').fill('Ann\nBob\nCat');
-  await page.getByLabel('Category').fill('Her family');
+  await page.getByLabel('Into category').fill('Her family');
   await page.getByRole('button', { name: 'Add guests' }).click();
   const panel = page.getByRole('region', { name: 'People' });
   await expect(panel.getByRole('listitem')).toHaveText(['Ann', 'Bob', 'Cat']);
@@ -48,6 +48,7 @@ test('paste, seat, persist, share and open a plan', async ({ page, context }) =>
   await expect(page.locator('[data-table-id]').first()).toContainText('0/8 · 1/8');
 
   // Share the plan file.
+  await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Share plan' }).click();
   await page.waitForFunction(() => window.__shared);
   const shared = await page.evaluate(() => window.__shared);

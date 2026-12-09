@@ -61,3 +61,17 @@ flowchart TD
   sheet -- "Delete table" --> del["plan.js: deleteTable<br/>its Guests become Unseated"]
   rules & del --> save[("Autosave to wp.plan")] --> fit["Floor plan viewBox grows to fit<br/>the furthest Table"]
 ```
+
+## Guests, Categories and the People panel (#10)
+
+```mermaid
+flowchart TD
+  panel["People panel<br/>Show: Unseated | All | No RSVP yet<br/>Category filter; '3 unseated of 40'"] --> pl["plan.js: peopleList"]
+  newg([+ Guest]) --> gsheet["Guest sheet<br/>name, Category, RSVP, Table or Unseated"]
+  tapchip([Tap a name chip or a Seat with a Guest]) --> gsheet
+  gsheet -- Done --> grules["plan.js: addGuest / renameGuest,<br/>setCategory, setRsvp"]
+  gsheet -- "Delete guest" --> gdel["plan.js: deleteGuest<br/>empties their Seat, clears them as a Backup guest"]
+  menu([Menu → Categories]) --> csheet["Categories sheet"] --> crules["plan.js: addCategory, renameCategory,<br/>recolourCategory, deleteCategory<br/>(its Guests become Uncategorised)"]
+  toggle([People button]) --> hide["Panel hides; Floor plan takes the width"]
+  grules & gdel & crules --> save[("Autosave to wp.plan")] --> panel
+```

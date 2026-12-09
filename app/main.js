@@ -4,6 +4,8 @@ import {
   emptyPlan, addCategory, pasteGuests, addTable, seatGuest, tableCounts,
   unseatedGuests, toPlanFile, fromPlanFile, seatAt, unseatGuest, moveTable, guestColour,
   renameTable, setSeatCount, deleteTable, nextTableSpot, TABLE_STEP,
+  addGuest, renameGuest, setCategory, setRsvp, deleteGuest, renameCategory, recolourCategory,
+  deleteCategory, peopleList, guestTable,
 } from './plan.js';
 
 const PLAN_KEY = 'wp.plan';
@@ -91,17 +93,45 @@ function render() {
     floor.append(g);
   }
 
+  renderPeople();
+}
+
+// What the People panel is showing; not saved, it starts at Unseated.
+const filter = { show: 'unseated', categoryId: 'any' };
+
+function option(value, label) {
+  const o = document.createElement('option');
+  o.value = value;
+  o.textContent = label;
+  return o;
+}
+
+function renderPeople() {
+  const unseated = unseatedGuests(plan).length;
+  $('people-count').textContent = `${unseated} unseated of ${plan.guests.length}`;
+  const select = $('filter-category');
+  if (filter.categoryId !== 'any' && filter.categoryId !== 'none'
+    && !plan.categories.some((c) => c.id === filter.categoryId)) filter.categoryId = 'any';
+  select.replaceChildren(option('any', 'All categories'), option('none', 'Uncategorised'),
+    ...plan.categories.map((c) => option(c.id, c.name)));
+  select.value = filter.categoryId;
+  $('category-names').replaceChildren(...plan.categories.map((c) => option(c.name, c.name)));
+
   const list = $('unseated');
   list.replaceChildren();
-  for (const guest of unseatedGuests(plan)) {
+  for (const guest of peopleList(plan, filter)) {
     const li = document.createElement('li');
     li.textContent = guest.name;
     li.dataset.guestId = guest.id;
     const colour = guestColour(plan, guest.id);
     if (colour) li.style.borderColor = colour;
+    if (guest.rsvp !== 'invited') li.dataset.rsvp = guest.rsvp;
     list.append(li);
   }
 }
+
+$('filter-show').addEventListener('change', (e) => { filter.show = e.target.value; renderPeople(); });
+$('filter-category').addEventListener('change', (e) => { filter.categoryId = e.target.value; renderPeople(); });
 
 // --- drag (Pointer Events, see ADR 0003) ----------------------------------
 
@@ -144,6 +174,7 @@ function attempt(fn) {
 function dragGuest(event, guestId, fromSeat) {
   let ghost = null;
   track(event, {
+    onTap: () => openGuestSheet(guestId),
     onMove(e) {
       if (!ghost) {
         ghost = document.createElement('div');
@@ -256,7 +287,122 @@ $('table-delete').addEventListener('click', () => {
   attempt(() => deleteTable(plan, editingTable));
 });
 
+// --- Guest sheet -----------------------------------------------------------
+
+let editingGuest = null; // null while adding a new guest
+
+function openGuestSheet(guestId) {
+  editingGuest = guestId;
+  const guest = plan.guests.find((g) => g.id === guestId);
+  $('guest-title').textContent = guest ? 'Guest' : 'New guest';
+  $('guest-name').value = guest?.name ?? '';
+  $('guest-category').replaceChildren(option('', 'Uncategorised'),
+    ...plan.categories.map((c) => option(c.id, c.name)));
+  $('guest-category').value = guest?.categoryId ?? (['any', 'none'].includes(filter.categoryId) ? '' : filter.categoryId);
+  for (const radio of document.querySelectorAll('input[name=rsvp]')) {
+    radio.checked = radio.value === (guest?.rsvp ?? 'invited');
+  }
+  const table = guest && guestTable(plan, guest.id);
+  $('guest-table').textContent = guest ? `Table: ${table ? table.name : 'Unseated'}` : '';
+  $('guest-delete').hidden = !guest;
+  $('guest-sheet').hidden = false;
+  if (!guest) $('guest-name').focus();
+}
+
+$('guest-new').addEventListener('click', () => openGuestSheet(null));
+$('guest-cancel').addEventListener('click', () => { $('guest-sheet').hidden = true; });
+$('guest-sheet').addEventListener('submit', (event) => {
+  event.preventDefault();
+  $('guest-sheet').hidden = true;
+  const name = $('guest-name').value;
+  const categoryId = $('guest-category').value || null;
+  const rsvp = document.querySelector('input[name=rsvp]:checked').value;
+  attempt(() => {
+    let next = plan;
+    let id = editingGuest;
+    if (id) {
+      next = renameGuest(next, id, name);
+    } else {
+      next = addGuest(next, { name, categoryId });
+      id = next.guests.at(-1).id;
+    }
+    return setRsvp(setCategory(next, id, categoryId), id, rsvp);
+  });
+});
+$('guest-delete').addEventListener('click', () => {
+  $('guest-sheet').hidden = true;
+  attempt(() => deleteGuest(plan, editingGuest));
+});
+
+// --- Categories sheet ------------------------------------------------------
+
+function renderCategories() {
+  const list = $('category-list');
+  list.replaceChildren();
+  for (const category of plan.categories) {
+    const li = document.createElement('li');
+    const name = document.createElement('input');
+    name.value = category.name;
+    name.setAttribute('aria-label', 'Category name');
+    name.addEventListener('change', () => {
+      attempt(() => renameCategory(plan, category.id, name.value));
+      renderCategories();
+    });
+    const colour = document.createElement('input');
+    colour.type = 'color';
+    colour.value = category.colour;
+    colour.setAttribute('aria-label', `Colour of ${category.name}`);
+    colour.addEventListener('change', () => attempt(() => recolourCategory(plan, category.id, colour.value)));
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.textContent = 'Delete';
+    del.className = 'danger';
+    del.setAttribute('aria-label', `Delete ${category.name}`);
+    del.addEventListener('click', () => {
+      attempt(() => deleteCategory(plan, category.id));
+      renderCategories();
+    });
+    li.append(colour, name, del);
+    list.append(li);
+  }
+}
+
+$('categories-open').addEventListener('click', () => {
+  closeMenu();
+  renderCategories();
+  $('categories-sheet').hidden = false;
+});
+$('category-add').addEventListener('click', () => {
+  const name = $('category-new').value;
+  attempt(() => addCategory(plan, { name, colour: COLOURS[plan.categories.length % COLOURS.length] }));
+  $('category-new').value = '';
+  renderCategories();
+});
+$('categories-sheet').addEventListener('submit', (event) => {
+  event.preventDefault();
+  $('categories-sheet').hidden = true;
+});
+
+// --- menu and panel --------------------------------------------------------
+
+function closeMenu() {
+  $('menu').hidden = true;
+  $('menu-open').setAttribute('aria-expanded', 'false');
+}
+$('menu-open').addEventListener('click', () => {
+  const open = $('menu').hidden;
+  $('menu').hidden = !open;
+  $('menu-open').setAttribute('aria-expanded', String(open));
+});
+$('people-toggle').addEventListener('click', () => {
+  const show = $('people').hidden;
+  $('people').hidden = !show;
+  $('people-toggle').setAttribute('aria-expanded', String(show));
+  $('people-toggle').setAttribute('aria-label', show ? 'Hide people' : 'Show people');
+});
+
 $('share').addEventListener('click', async () => {
+  closeMenu();
   const now = new Date();
   const text = toPlanFile(plan, now.toISOString());
   const name = `seating-plan-${now.toISOString().slice(0, 10)}.json`;
@@ -278,6 +424,7 @@ $('share').addEventListener('click', async () => {
 });
 
 $('open-file').addEventListener('change', async (event) => {
+  closeMenu();
   const [file] = event.target.files;
   event.target.value = '';
   if (!file) return;

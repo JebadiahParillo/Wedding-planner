@@ -24,7 +24,30 @@ main { flex: 1; display: flex; min-height: 0; }
 #floor .seat { fill: #fff; stroke: #999; stroke-width: .15; }
 #floor .seat.taken { fill: #888; }
 #floor text { pointer-events: none; font-size: 1.05px; text-anchor: middle; fill: #333; }
-#people { width: 9rem; border-left: 1px solid var(--line); padding: .5rem; overflow-y: auto; }
+#people { width: 9.5rem; border-left: 1px solid var(--line); padding: .5rem; overflow-y: auto;
+  display: flex; flex-direction: column; gap: .4rem; }
+#people[hidden] { display: none; }
+#people h2 { margin: 0; }
+#people-count { margin: 0; font-size: .8rem; color: #666; }
+.people-actions { display: flex; flex-wrap: wrap; gap: .3rem; }
+.people-actions button { padding: .3rem .5rem; font-size: .8rem; }
+#people select, .filter { font: inherit; font-size: .8rem; width: 100%; }
+.filter { display: flex; flex-direction: column; }
+#unseated li[data-rsvp=no] { text-decoration: line-through; color: #888; }
+#unseated li[data-rsvp=yes]::after { content: " ✓"; color: #229954; }
+header { position: relative; }
+#menu { position: absolute; right: .75rem; top: 100%; z-index: 5; background: #fff;
+  border: 1px solid var(--line); border-radius: .5rem; padding: .5rem; display: flex;
+  flex-direction: column; gap: .4rem; box-shadow: 0 4px 16px #0002; min-width: 12rem; }
+#menu[hidden] { display: none; }
+.rsvp { display: flex; gap: 1rem; border: 0; padding: 0; margin: 0; }
+.rsvp legend { padding: 0; margin-bottom: .25rem; }
+.rsvp label { flex-direction: row; align-items: center; }
+.sheet select { font: inherit; font-size: 16px; padding: .4rem; }
+.add-row { display: flex; gap: .5rem; }
+.add-row input { flex: 1; font: inherit; font-size: 16px; padding: .4rem; }
+.seat-list input:not([type=color]) { flex: 1; font: inherit; font-size: 16px; padding: .3rem; }
+#guest-table { margin: 0; color: #555; }
 #unseated { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .35rem; }
 #unseated li, .ghost { padding: .25rem .55rem; font-size: .9rem; border-radius: 1rem; background: #fff;
   border: 2px solid #bbb; touch-action: none; user-select: none; -webkit-user-select: none; }

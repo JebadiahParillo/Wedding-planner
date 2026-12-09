@@ -5,6 +5,7 @@
 export const PLAN_VERSION = 1;
 export const FILE_FORMAT = 'wedding-plan';
 export const DEFAULT_SEATS = 8;
+export const RSVPS = ['invited', 'yes', 'no'];
 export const MAX_SEATS = 20;
 export const TABLE_STEP = 5; // grid cells between new tables
 const TABLES_PER_ROW = 4;
@@ -24,7 +25,7 @@ export function emptyPlan() {
 
 export function addCategory(plan, { name, colour }) {
   const next = copy(plan);
-  next.categories.push({ id: newId(), name, colour });
+  next.categories.push({ id: newId(), name: needName(name, 'category'), colour });
   return next;
 }
 
@@ -35,6 +36,83 @@ export function pasteGuests(plan, text, categoryId) {
     const name = line.trim();
     if (name) next.guests.push({ id: newId(), name, rsvp: 'invited', categoryId });
   }
+  return next;
+}
+
+function needName(name, what) {
+  const trimmed = name.trim();
+  if (!trimmed) throw new Error(`A ${what} needs a name`);
+  return trimmed;
+}
+
+function findGuest(plan, guestId) {
+  const guest = plan.guests.find((g) => g.id === guestId);
+  if (!guest) throw new Error('No such guest');
+  return guest;
+}
+
+function findCategory(plan, categoryId) {
+  const category = plan.categories.find((c) => c.id === categoryId);
+  if (!category) throw new Error('No such category');
+  return category;
+}
+
+export function addGuest(plan, { name, categoryId }) {
+  const next = copy(plan);
+  next.guests.push({ id: newId(), name: needName(name, 'guest'), rsvp: 'invited', categoryId });
+  return next;
+}
+
+export function renameGuest(plan, guestId, name) {
+  const next = copy(plan);
+  findGuest(next, guestId).name = needName(name, 'guest');
+  return next;
+}
+
+export function setCategory(plan, guestId, categoryId) {
+  const next = copy(plan);
+  if (categoryId !== null) findCategory(next, categoryId);
+  findGuest(next, guestId).categoryId = categoryId;
+  return next;
+}
+
+export function setRsvp(plan, guestId, rsvp) {
+  if (!RSVPS.includes(rsvp)) throw new Error(`RSVP is one of ${RSVPS.join(', ')}`);
+  const next = copy(plan);
+  findGuest(next, guestId).rsvp = rsvp;
+  return next;
+}
+
+// Empties their seat and clears them as anyone's backup guest.
+export function deleteGuest(plan, guestId) {
+  const next = copy(plan);
+  next.guests = next.guests.filter((g) => g.id !== guestId);
+  for (const t of next.tables) {
+    for (const s of t.seats) {
+      if (s.guestId === guestId) s.guestId = null;
+      if (s.backupId === guestId) s.backupId = null;
+    }
+  }
+  return next;
+}
+
+export function renameCategory(plan, categoryId, name) {
+  const next = copy(plan);
+  findCategory(next, categoryId).name = needName(name, 'category');
+  return next;
+}
+
+export function recolourCategory(plan, categoryId, colour) {
+  const next = copy(plan);
+  findCategory(next, categoryId).colour = colour;
+  return next;
+}
+
+// Its guests stay, uncategorised.
+export function deleteCategory(plan, categoryId) {
+  const next = copy(plan);
+  next.categories = next.categories.filter((c) => c.id !== categoryId);
+  for (const g of next.guests) if (g.categoryId === categoryId) g.categoryId = null;
   return next;
 }
 
@@ -163,6 +241,30 @@ export function guestColour(plan, guestId) {
 export function unseatedGuests(plan) {
   const seated = new Set(plan.tables.flatMap((t) => t.seats.map((s) => s.guestId)));
   return plan.guests.filter((g) => !seated.has(g.id));
+}
+
+// What the People panel lists. show: 'unseated' (default), 'all' or
+// 'no-rsvp'; categoryId: 'any' (default), 'none' or a category's id.
+export function peopleList(plan, { show = 'unseated', categoryId = 'any' }) {
+  let guests = show === 'unseated' ? unseatedGuests(plan) : plan.guests;
+  if (show === 'no-rsvp') guests = guests.filter((g) => g.rsvp === 'invited');
+  if (categoryId === 'none') return guests.filter((g) => g.categoryId === null);
+  if (categoryId !== 'any') return guests.filter((g) => g.categoryId === categoryId);
+  return guests;
+}
+
+export function guestTable(plan, guestId) {
+  return findSeat(plan, guestId)?.table ?? null;
+}
+
+// A seat's backup guest: who shows in it if its guest says no.
+export function setBackup(plan, tableId, seatIndex, backupId) {
+  const next = copy(plan);
+  const seat = findTable(next, tableId).seats[seatIndex];
+  if (!seat) throw new Error('No such seat');
+  if (backupId !== null) findGuest(next, backupId);
+  seat.backupId = backupId;
+  return next;
 }
 
 // Confirmed = seats showing a guest who said yes; invited = seats showing anyone.

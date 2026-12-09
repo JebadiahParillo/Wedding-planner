@@ -20,20 +20,38 @@
   <header>
     <h1>Seating plan</h1>
     <nav>
-      <button type="button" id="paste-open">Paste list</button>
       <button type="button" id="add-table">Add table</button>
+      <button type="button" id="menu-open" aria-expanded="false" aria-controls="menu">Menu</button>
+      <button type="button" id="people-toggle" aria-expanded="true" aria-controls="people"
+              aria-label="Hide people">People</button>
+    </nav>
+    <div id="menu" hidden>
       <button type="button" id="share">Share plan</button>
       <label class="button" for="open-file">Open plan</label>
       <input type="file" id="open-file" accept=".json,application/json" hidden>
-    </nav>
+      <button type="button" id="categories-open">Categories</button>
+    </div>
   </header>
 
   <p id="message" role="alert" hidden></p>
 
   <main>
-    <svg id="floor" aria-label="Floor plan" viewBox="0 0 40 60"></svg>
+    <svg id="floor" aria-label="Floor plan" viewBox="0 0 40 40"></svg>
     <section id="people" aria-labelledby="people-title">
       <h2 id="people-title">People</h2>
+      <p id="people-count"></p>
+      <div class="people-actions">
+        <button type="button" id="guest-new">+ Guest</button>
+        <button type="button" id="paste-open">Paste list</button>
+      </div>
+      <label class="filter">Show
+        <select id="filter-show">
+          <option value="unseated">Unseated</option>
+          <option value="all">All</option>
+          <option value="no-rsvp">No RSVP yet</option>
+        </select>
+      </label>
+      <select id="filter-category" aria-label="Category filter"></select>
       <ul id="unseated"></ul>
     </section>
   </main>
@@ -41,7 +59,8 @@
   <form id="paste-sheet" class="sheet" hidden>
     <h2>Paste list</h2>
     <label>Names, one per line <textarea id="paste-names" rows="8"></textarea></label>
-    <label>Category <input id="paste-category" autocomplete="off"></label>
+    <label>Into category <input id="paste-category" autocomplete="off" list="category-names"></label>
+    <datalist id="category-names"></datalist>
     <div class="actions">
       <button type="button" id="paste-cancel">Cancel</button>
       <button type="submit">Add guests</button>
@@ -55,6 +74,36 @@
     <ul id="table-seat-list" class="seat-list"></ul>
     <div class="actions">
       <button type="button" id="table-delete" class="danger">Delete table</button>
+      <button type="submit">Done</button>
+    </div>
+  </form>
+
+  <form id="guest-sheet" class="sheet" aria-labelledby="guest-title" hidden>
+    <h2 id="guest-title">Guest</h2>
+    <label>Name <input id="guest-name" autocomplete="off" required></label>
+    <label>Category <select id="guest-category"></select></label>
+    <fieldset class="rsvp">
+      <legend>RSVP</legend>
+      <label><input type="radio" name="rsvp" value="invited"> Invited</label>
+      <label><input type="radio" name="rsvp" value="yes"> Yes</label>
+      <label><input type="radio" name="rsvp" value="no"> No</label>
+    </fieldset>
+    <p id="guest-table"></p>
+    <div class="actions">
+      <button type="button" id="guest-delete" class="danger">Delete guest</button>
+      <button type="button" id="guest-cancel">Cancel</button>
+      <button type="submit">Done</button>
+    </div>
+  </form>
+
+  <form id="categories-sheet" class="sheet" aria-labelledby="categories-title" hidden>
+    <h2 id="categories-title">Categories</h2>
+    <ul id="category-list" class="seat-list"></ul>
+    <div class="add-row">
+      <input id="category-new" aria-label="New category" placeholder="New category" autocomplete="off">
+      <button type="button" id="category-add">Add</button>
+    </div>
+    <div class="actions">
       <button type="submit">Done</button>
     </div>
   </form>

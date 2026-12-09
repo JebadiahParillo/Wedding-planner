@@ -16,7 +16,7 @@ export async function dragTo(page, from, to, offset = { x: 0, y: 0 }) {
 export async function pasteGuests(page, names, category = '') {
   await page.getByRole('button', { name: 'Paste list' }).click();
   await page.getByLabel('Names, one per line').fill(names);
-  await page.getByLabel('Category', { exact: true }).fill(category);
+  await page.getByLabel('Into category').fill(category);
   await page.getByRole('button', { name: 'Add guests' }).click();
 }
 
