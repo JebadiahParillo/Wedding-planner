@@ -9,6 +9,8 @@ sharing a plan file.
 - What and why: [docs/brief.md](docs/brief.md), [docs/pitches/mvp.md](docs/pitches/mvp.md)
 - How it's built: [docs/architecture.md](docs/architecture.md), [docs/adr/](docs/adr/)
 - Flows: [docs/flows.md](docs/flows.md). Words: [GLOSSARY.md](GLOSSARY.md)
+- Next, not yet bet: [table shapes and the room](docs/pitches/table-shapes.md).
+  Hosting beyond Pages: [docs/research/hosting.md](docs/research/hosting.md)
 
 ## Status
 
