@@ -6,7 +6,8 @@ import {
   renameTable, setSeatCount, deleteTable, nextTableSpot, TABLE_STEP,
   addGuest, renameGuest, setCategory, setRsvp, deleteGuest, renameCategory, recolourCategory,
   deleteCategory, peopleList, guestTable, shownGuest, tableFlagged, backupChoices, setBackup,
-  restorePrevious, pasteIntoCategory,
+  restorePrevious, pasteIntoCategory, upgradePlan, setShape, seatSpots, tableTop, tableSize,
+  SEAT_RADIUS,
 } from './plan.js';
 
 const PLAN_KEY = 'wp.plan';
@@ -20,7 +21,8 @@ let pendingFile = null;
 
 function load() {
   try {
-    return JSON.parse(localStorage.getItem(PLAN_KEY)) || emptyPlan();
+    const saved = JSON.parse(localStorage.getItem(PLAN_KEY));
+    return saved ? upgradePlan(saved) : emptyPlan();
   } catch {
     return emptyPlan();
   }
@@ -48,6 +50,7 @@ function say(text) {
 const CELL = 2; // floor plan units per grid cell
 const PAD = 5; // room around a table's centre for its seats
 const MIN_COLUMNS = 4; // the floor plan is never narrower than a row of tables
+const EDGE = 0.4; // floor plan units kept clear round the outermost seats, for their outline
 const guestName = (id) => plan.guests.find((g) => g.id === id)?.name;
 
 function svg(tag, attrs = {}) {
@@ -56,12 +59,28 @@ function svg(tag, attrs = {}) {
   return el;
 }
 
-// The viewBox grows to fit the furthest table, so every table stays on screen.
+// The viewBox grows to fit every table and its seats, so all stay on screen.
 function fitFloor(floor) {
   const span = (TABLE_STEP * CELL) * (MIN_COLUMNS - 1) + 2 * PAD;
-  const width = Math.max(span, ...plan.tables.map((t) => t.x * CELL + 2 * PAD));
-  const height = Math.max(span, ...plan.tables.map((t) => t.y * CELL + 2 * PAD));
-  floor.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  const edges = plan.tables.map((t) => {
+    const { width, height } = tableSize(t);
+    const [cx, cy] = [t.x * CELL + PAD, t.y * CELL + PAD];
+    const [w, h] = [(width / 2) * CELL + EDGE, (height / 2) * CELL + EDGE];
+    return { left: cx - w, right: cx + w, top: cy - h, bottom: cy + h };
+  });
+  const x0 = Math.min(0, ...edges.map((e) => e.left));
+  const y0 = Math.min(0, ...edges.map((e) => e.top));
+  const x1 = Math.max(span, ...edges.map((e) => e.right));
+  const y1 = Math.max(span, ...edges.map((e) => e.bottom));
+  floor.setAttribute('viewBox', `${x0} ${y0} ${x1 - x0} ${y1 - y0}`);
+}
+
+// A round table is a circle; the other shapes are rectangles.
+function tableOutline(table) {
+  const { width, height } = tableTop(table);
+  if (table.shape === 'round') return svg('circle', { r: (width / 2) * CELL, class: 'table' });
+  return svg('rect', { x: (-width / 2) * CELL, y: (-height / 2) * CELL, width: width * CELL,
+    height: height * CELL, rx: 0.3, class: 'table' });
 }
 
 function render() {
@@ -72,8 +91,10 @@ function render() {
     const { confirmed, invited, seats } = tableCounts(plan, table);
     const g = svg('g', { transform: `translate(${table.x * CELL + PAD} ${table.y * CELL + PAD})` });
     g.dataset.tableId = table.id;
+    g.dataset.shape = table.shape;
     g.setAttribute('tabindex', '0');
-    g.append(svg('circle', { r: 3, class: 'table' }));
+    g.append(tableOutline(table));
+    const spots = seatSpots(table);
     for (const [text, dy] of [[table.name, -0.3], [`${confirmed}/${seats} · ${invited}/${seats}`, 1.3]]) {
       const label = svg('text', { y: dy });
       label.textContent = text;
@@ -81,7 +102,6 @@ function render() {
     }
     if (tableFlagged(plan, table)) g.dataset.flagged = 'true';
     table.seats.forEach((seat, i) => {
-      const angle = (2 * Math.PI * i) / seats - Math.PI / 2;
       const name = guestName(seat.guestId);
       const shown = shownGuest(plan, seat);
       let label = name || 'empty';
@@ -94,7 +114,7 @@ function render() {
         state = 'taken declined';
       }
       const dot = svg('circle', {
-        cx: (4 * Math.cos(angle)).toFixed(2), cy: (4 * Math.sin(angle)).toFixed(2), r: 0.8,
+        cx: (spots[i].x * CELL).toFixed(2), cy: (spots[i].y * CELL).toFixed(2), r: SEAT_RADIUS * CELL,
         class: `seat ${state}`.trim(), 'aria-label': `Seat ${i + 1}: ${label}`,
       });
       dot.dataset.seatIndex = i;
@@ -273,6 +293,7 @@ function openTableSheet(tableId) {
   editingTable = tableId;
   $('table-name').value = table.name;
   $('table-seats').value = table.seats.length;
+  for (const radio of document.querySelectorAll('input[name=shape]')) radio.checked = radio.value === table.shape;
   renderSeatList(tableId);
   $('table-sheet').hidden = false;
 }
@@ -306,8 +327,9 @@ function renderSeatList(tableId) {
 $('table-sheet').addEventListener('submit', (event) => {
   event.preventDefault();
   $('table-sheet').hidden = true;
-  attempt(() => setSeatCount(renameTable(plan, editingTable, $('table-name').value),
-    editingTable, Number($('table-seats').value)));
+  const shape = document.querySelector('input[name=shape]:checked').value;
+  attempt(() => setShape(setSeatCount(renameTable(plan, editingTable, $('table-name').value),
+    editingTable, Number($('table-seats').value)), editingTable, shape));
 });
 $('table-delete').addEventListener('click', () => {
   $('table-sheet').hidden = true;
@@ -479,7 +501,7 @@ $('open-file').addEventListener('change', async (event) => {
 $('restore').addEventListener('click', () => {
   closeMenu();
   attempt(() => {
-    const swapped = restorePrevious(plan, JSON.parse(localStorage.getItem(PREVIOUS_KEY)));
+    const swapped = restorePrevious(plan, upgradePlan(JSON.parse(localStorage.getItem(PREVIOUS_KEY))));
     localStorage.setItem(PREVIOUS_KEY, JSON.stringify(swapped.previous));
     return swapped.plan;
   });

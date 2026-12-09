@@ -10,7 +10,7 @@ sharing a plan file.
 - What and why: [docs/brief.md](docs/brief.md), [docs/pitches/mvp.md](docs/pitches/mvp.md)
 - How it's built: [docs/architecture.md](docs/architecture.md), [docs/adr/](docs/adr/)
 - Flows: [docs/flows.md](docs/flows.md). Words: [GLOSSARY.md](GLOSSARY.md)
-- Next, not yet bet: [table shapes and the room](docs/pitches/table-shapes.md),
+- Building: [table shapes and the room](docs/pitches/table-shapes.md) (#15),
   [live sync between the phones](docs/pitches/live-sync.md).
   Hosting beyond Pages: [docs/research/hosting.md](docs/research/hosting.md)
 
@@ -25,8 +25,10 @@ with scopes #8 to #12. What works:
   to change its name, Category or RSVP (invited, yes, no), or delete it.
 - People panel: Unseated, All or No RSVP yet, a Category filter, a count,
   and the People button hides it so the Floor plan gets the screen.
-- Tables: "Add table" opens Edit table (name, Seats, who sits where, a
-  Backup guest per Seat, delete). Drag a Table to move it; it snaps to a grid.
+- Tables: "Add table" opens Edit table (name, Seats, Shape, who sits where,
+  a Backup guest per Seat, delete). Shapes: round, long, square and head
+  table; changing shape keeps every Guest in their Seat, and plans from
+  before shapes open with round Tables. Drag a Table to move it; it snaps to a grid.
   20 Tables fit on a phone screen.
 - Seating by drag: onto a Seat, onto a Table (first empty Seat), between
   Tables (onto a taken Seat swaps), or off every Table to unseat.

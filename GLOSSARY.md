@@ -34,7 +34,10 @@ The picture of all **Tables** as they stand in the room.
 _Avoid_: map, layout, canvas
 
 **Table**:
-A round table on the **Floor plan** with a name and a fixed number of **Seats**.
+A table on the **Floor plan** with a name, a **Shape** and a fixed number of **Seats**.
+
+**Shape**:
+How a **Table** is drawn and where its **Seats** go: round, long (both long sides), square (all four sides) or head table (one long side, facing the room).
 
 **Seat**:
 One place at a **Table**, empty or holding one **Guest**, with an optional **Backup guest**.

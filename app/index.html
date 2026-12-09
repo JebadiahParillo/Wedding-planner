@@ -73,6 +73,13 @@
     <h2 id="table-title">Edit table</h2>
     <label>Name <input id="table-name" autocomplete="off" required></label>
     <label>Seats <input id="table-seats" type="number" inputmode="numeric" min="1" max="20" required></label>
+    <fieldset class="choices">
+      <legend>Shape</legend>
+      <label><input type="radio" name="shape" value="round"> Round</label>
+      <label><input type="radio" name="shape" value="long"> Long</label>
+      <label><input type="radio" name="shape" value="square"> Square</label>
+      <label><input type="radio" name="shape" value="head"> Head table</label>
+    </fieldset>
     <ul id="table-seat-list" class="seat-list"></ul>
     <div class="actions">
       <button type="button" id="table-delete" class="danger">Delete table</button>

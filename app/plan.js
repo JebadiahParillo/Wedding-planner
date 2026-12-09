@@ -2,12 +2,17 @@
 // Pure functions over a plain plan object; no DOM, no storage. Each change
 // returns a new plan and leaves the one it was given alone.
 
-export const PLAN_VERSION = 1;
+export const PLAN_VERSION = 2;
 export const FILE_FORMAT = 'wedding-plan';
 export const DEFAULT_SEATS = 8;
 export const RSVPS = ['invited', 'yes', 'no'];
 export const MAX_SEATS = 20;
 export const TABLE_STEP = 5; // grid cells between new tables
+export const SHAPES = ['round', 'long', 'square', 'head'];
+export const SEAT_RADIUS = 0.4; // grid cells
+const SEAT_GAP = 1; // grid cells between neighbouring seats' centres
+const SEAT_OUT = 0.5; // how far a seat's centre sits outside the table's edge
+const DEPTH = 2; // across a long or head table, and the shortest side of any table
 const TABLES_PER_ROW = 4;
 
 function newId() {
@@ -130,9 +135,18 @@ export function pasteIntoCategory(plan, text, categoryName, colours) {
   return pasteGuests(next, text, category.id);
 }
 
+// Opening an older plan or plan file fills in what newer versions added, so
+// nothing already entered changes: version 1 tables become round.
+export function upgradePlan(plan) {
+  const next = copy(plan);
+  next.version = PLAN_VERSION;
+  for (const t of next.tables) t.shape ??= 'round';
+  return next;
+}
+
 export function addTable(plan, { name, x, y, seats = DEFAULT_SEATS }) {
   const next = copy(plan);
-  next.tables.push({ id: newId(), name, x, y,
+  next.tables.push({ id: newId(), name, x, y, shape: 'round',
     seats: Array.from({ length: seats }, () => ({ guestId: null, backupId: null })) });
   return next;
 }
@@ -177,11 +191,70 @@ export function deleteTable(plan, tableId) {
   return next;
 }
 
+// Changing shape never moves a guest: seat 3 stays seat 3, only where it is drawn changes.
+export function setShape(plan, tableId, shape) {
+  if (!SHAPES.includes(shape)) throw new Error('A table is round, long, square or head');
+  const next = copy(plan);
+  findTable(next, tableId).shape = shape;
+  return next;
+}
+
+function ringRadius(count) {
+  return count < 2 ? DEPTH : Math.max(DEPTH, SEAT_GAP / (2 * Math.sin(Math.PI / count)));
+}
+
+// The table top's width and height in grid cells (a round one's diameter).
+export function tableTop(table) {
+  const n = table.seats.length;
+  if (table.shape === 'long') return { width: Math.max(3, Math.ceil(n / 2) * SEAT_GAP), height: DEPTH };
+  if (table.shape === 'head') return { width: Math.max(3, n * SEAT_GAP), height: DEPTH };
+  const side = table.shape === 'square' ? Math.max(3, Math.ceil(n / 4) * SEAT_GAP)
+    : 2 * (ringRadius(n) - SEAT_OUT);
+  return { width: side, height: side };
+}
+
+// Where each seat sits, in grid cells from the table's centre, in seat order.
+// Round: evenly round the edge from the top, clockwise. Long: down both long
+// sides, facing pairs. Square: one per side in turn, clockwise from the top.
+// Head table: along the back side only, facing the room.
+export function seatSpots(table) {
+  const n = table.seats.length;
+  const top = tableTop(table);
+  const out = top.height / 2 + SEAT_OUT;
+  const along = (i, count) => (i - (count - 1) / 2) * SEAT_GAP;
+  return table.seats.map((_, i) => {
+    if (table.shape === 'long') {
+      return { x: along(Math.floor(i / 2), Math.ceil(n / 2)), y: i % 2 ? out : -out };
+    }
+    if (table.shape === 'head') return { x: along(i, n), y: -out };
+    if (table.shape === 'square') {
+      const side = i % 4;
+      const a = along(Math.floor(i / 4), Math.ceil((n - side) / 4));
+      return [{ x: a, y: -out }, { x: out, y: a }, { x: -a, y: out }, { x: -out, y: -a }][side];
+    }
+    const angle = (2 * Math.PI * i) / n - Math.PI / 2;
+    const r = ringRadius(n);
+    return { x: r * Math.cos(angle), y: r * Math.sin(angle) };
+  });
+}
+
+// A table's footprint with its seats, in grid cells, centred on (x, y).
+export function tableSize(table) {
+  const top = tableTop(table);
+  const reach = (k) => Math.max(top[k === 'x' ? 'width' : 'height'] / 2,
+    ...seatSpots(table).map((s) => Math.abs(s[k]) + SEAT_RADIUS));
+  return { width: 2 * reach('x'), height: 2 * reach('y') };
+}
+
 // Where "Add table" puts a new table: the first spot, in rows of four, that
-// no table is already near.
+// no table's footprint touches.
 export function nextTableSpot(plan) {
-  const near = (x, y) => plan.tables.some((t) =>
-    Math.abs(t.x - x) < TABLE_STEP && Math.abs(t.y - y) < TABLE_STEP);
+  const fresh = tableSize({ shape: 'round', seats: Array(DEFAULT_SEATS).fill(null) });
+  const near = (x, y) => plan.tables.some((t) => {
+    const size = tableSize(t);
+    return Math.abs(t.x - x) < (size.width + fresh.width) / 2
+      && Math.abs(t.y - y) < (size.height + fresh.height) / 2;
+  });
   for (let i = 0; ; i++) {
     const x = (i % TABLES_PER_ROW) * TABLE_STEP;
     const y = Math.floor(i / TABLES_PER_ROW) * TABLE_STEP;
@@ -341,7 +414,7 @@ export function fromPlanFile(text) {
   if (file.version > PLAN_VERSION) {
     throw new Error('This plan file is from a newer version of the app. Update the app first.');
   }
-  return file.plan;
+  return upgradePlan(file.plan);
 }
 
 // "Restore previous plan": the previous plan comes back, and the plan it

@@ -64,11 +64,12 @@ One **plan** per phone. Seating is stored once, on the table's seats; a
 guest's table is worked out from that, so a guest can never be in two seats.
 
 ```
-Plan      { version: 1, updatedAt, lastExportedAt,
+Plan      { version: 2, updatedAt, lastExportedAt,
             categories: [Category], guests: [Guest], tables: [Table] }
 Category  { id, name, colour }                       colour: "#rrggbb"
 Guest     { id, name, rsvp: "invited"|"yes"|"no", categoryId | null }
-Table     { id, name, x, y, seats: [Seat] }          x, y: grid cells; seat count = seats.length
+Table     { id, name, x, y, shape, seats: [Seat] }   x, y: grid cells (centre); seat count = seats.length
+                                                     shape: "round"|"long"|"square"|"head"
 Seat      { guestId | null, backupId | null }
 ```
 
@@ -79,6 +80,14 @@ Rules the plan module enforces (and tests):
   its first empty seat; a full table refuses. Dropping on a taken seat swaps
   the two guests if the dragged one came from a seat, otherwise the seat's
   guest goes back to unseated.
+- A table's shape only changes where its seats are drawn: seat 3 stays
+  seat 3, with the same guest. `seatSpots` gives each seat's spot from the
+  table's centre (round: a ring that widens past 12 seats so seats never
+  overlap; long: facing pairs down both sides, none on the ends; square:
+  one per side in turn; head table: along the back only, facing the room),
+  `tableTop` the table's own size and `tableSize` its footprint with seats.
+  Long and head tables grow longer with more seats. "Add table" puts a new
+  table where no footprint touches it; dragging may overlap tables.
 - Tables sit on whole grid cells. A table has 1 to 20 seats; more seats are
   added at the end, and fewer removes empty seats from the end, refusing
   while a guest sits in one.
@@ -104,9 +113,12 @@ Where it lives, all in `localStorage` on the Pages origin:
 | `wp.plan` | the current plan, written after every change |
 | `wp.previous` | the plan as it was before the last "Open plan" |
 
-A **plan file** is `{ "format": "wedding-plan", "version": 1, "savedAt": …, "plan": {…} }`.
+A **plan file** is `{ "format": "wedding-plan", "version": 2, "savedAt": …, "plan": {…} }`.
 Opening a file with a newer version, or that isn't a plan file, is refused
-with a message and changes nothing.
+with a message and changes nothing. `upgradePlan` brings an older plan up to
+date when it is opened, loaded from `wp.plan` or restored: a version 1 table
+becomes round, and nothing else changes. An app still on version 1 refuses a
+version 2 file and says to update the app.
 
 ## Outside services
 

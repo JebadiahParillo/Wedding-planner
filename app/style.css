@@ -40,9 +40,9 @@ header { position: relative; }
   border: 1px solid var(--line); border-radius: .5rem; padding: .5rem; display: flex;
   flex-direction: column; gap: .4rem; box-shadow: 0 4px 16px #0002; min-width: 12rem; }
 #menu[hidden] { display: none; }
-.rsvp { display: flex; gap: 1rem; border: 0; padding: 0; margin: 0; }
-.rsvp legend { padding: 0; margin-bottom: .25rem; }
-.rsvp label { flex-direction: row; align-items: center; }
+.rsvp, .choices { display: flex; flex-wrap: wrap; gap: .25rem 1rem; border: 0; padding: 0; margin: 0; }
+.rsvp legend, .choices legend { padding: 0; margin-bottom: .25rem; }
+.rsvp label, .choices label { flex-direction: row; align-items: center; }
 .sheet select { font: inherit; font-size: 16px; padding: .4rem; }
 .add-row { display: flex; gap: .5rem; }
 .add-row input { flex: 1; font: inherit; font-size: 16px; padding: .4rem; }
