@@ -48,9 +48,16 @@
       add the new address to your home screen.</p>
   </section>
   <p id="message" role="alert" hidden></p>
+  <div id="tip" role="tooltip" hidden></div>
 
   <main>
-    <svg id="floor" aria-label="Floor plan" viewBox="0 0 40 40" preserveAspectRatio="xMidYMin meet"></svg>
+    <div id="floor-wrap">
+      <svg id="floor" aria-label="Floor plan" viewBox="0 0 40 40" preserveAspectRatio="xMidYMin meet"></svg>
+    </div>
+    <div class="zoom">
+      <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+      <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+    </div>
     <section id="people" aria-labelledby="people-title">
       <h2 id="people-title">People</h2>
       <p id="people-count"></p>

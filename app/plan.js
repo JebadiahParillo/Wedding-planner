@@ -7,7 +7,7 @@ export const FILE_FORMAT = 'wedding-plan';
 export const DEFAULT_SEATS = 8;
 export const RSVPS = ['invited', 'yes', 'no'];
 export const MAX_SEATS = 20;
-export const TABLE_STEP = 5; // grid cells between new tables
+export const TABLE_STEP = 9; // grid cells between new tables (room for names)
 const TABLES_PER_ROW = 4;
 
 function newId() {
@@ -351,129 +351,11 @@ export function restorePrevious(plan, previous) {
   return { plan: copy(previous), previous: copy(plan) };
 }
 
-// --- merging the two phones' edits (live sync, scope #22) -------------------
-
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-
-// Three-way merge of one value: a change on one side wins; a different
-// change on both keeps theirs and reports a clash.
-function pick(base, mine, theirs) {
-  if (same(mine, theirs) || same(mine, base)) return { value: theirs, clash: false };
-  if (same(theirs, base)) return { value: mine, clash: false };
-  return { value: theirs, clash: true };
-}
-
-// Field by field, so one phone's rename and the other's RSVP both survive.
-// Fields from a later app version merge the same way.
-function mergeFields(base, mine, theirs, skip = []) {
-  const out = {};
-  let clash = false;
-  for (const key of new Set([...Object.keys(mine), ...Object.keys(theirs)])) {
-    if (skip.includes(key)) continue;
-    const got = pick(base?.[key], mine[key], theirs[key]);
-    if (got.value !== undefined) out[key] = structuredClone(got.value);
-    clash ||= got.clash;
-  }
-  return { value: out, clash };
-}
-
-// Seats merge index by index and field by field. The table keeps the seat
-// count one phone changed, but never drops a seat someone sits in.
-function mergeSeats(base, mine, theirs) {
-  const empty = { guestId: null, backupId: null };
-  const length = pick(base?.length, mine.length, theirs.length).value;
-  const seats = [];
-  let clash = false;
-  for (let i = 0; i < Math.max(mine.length, theirs.length); i++) {
-    const got = mergeFields(base?.[i] ?? empty, mine[i] ?? empty, theirs[i] ?? empty);
-    seats.push(got.value);
-    clash ||= got.clash;
-  }
-  let keep = length ?? seats.length;
-  seats.forEach((s, i) => { if (s.guestId || s.backupId) keep = Math.max(keep, i + 1); });
-  return { value: seats.slice(0, keep), clash };
-}
-
-// Guests, Tables or Categories by id: theirs in their order, then the ones
-// only this phone added. A delete on either phone beats an edit on the
-// other; the edit is reported as a clash.
-function mergeList(base, mine, theirs, mergeOne, clashes) {
-  const byId = (list) => new Map((list ?? []).map((x) => [x.id, x]));
-  const [b, m] = [byId(base), byId(mine)];
-  const theirIds = new Set(theirs.map((x) => x.id));
-  const out = [];
-  for (const t of theirs) {
-    const mi = m.get(t.id);
-    const bi = b.get(t.id);
-    if (!mi && !bi) out.push(structuredClone(t));
-    else if (!mi) { if (!same(bi, t)) clashes.add(t.name); } else {
-      const got = mergeOne(bi, mi, t);
-      out.push(got.value);
-      if (got.clash) clashes.add(got.value.name);
-    }
-  }
-  for (const mi of mine) {
-    if (theirIds.has(mi.id)) continue;
-    const bi = b.get(mi.id);
-    if (!bi) out.push(structuredClone(mi));
-    else if (!same(bi, mi)) clashes.add(mi.name);
-  }
-  return out;
-}
-
-function mergeTable(base, mine, theirs) {
-  const fields = mergeFields(base, mine, theirs, ['seats']);
-  const seats = mergeSeats(base?.seats, mine.seats, theirs.seats);
-  return { value: { ...fields.value, seats: seats.value }, clash: fields.clash || seats.clash };
-}
-
-// Where a seat holds `field` = guestId, as "tableId:index" keys.
-function seatKeys(plan, field, guestId) {
-  return plan.tables.flatMap((t) => t.seats.map((s, i) => (s[field] === guestId ? `${t.id}:${i}` : null)))
-    .filter(Boolean);
-}
-
-// A Guest left in two Seats (or backing up two) keeps the one theirs has.
-function oneSeatEach(plan, theirs, field, clashes) {
-  const seen = new Map();
-  for (const t of plan.tables) {
-    t.seats.forEach((s, i) => {
-      if (s[field]) seen.set(s[field], [...(seen.get(s[field]) ?? []), [t, i]]);
-    });
-  }
-  for (const [guestId, places] of seen) {
-    if (places.length < 2) continue;
-    const theirsAt = new Set(seatKeys(theirs, field, guestId));
-    const keep = places.find(([t, i]) => theirsAt.has(`${t.id}:${i}`)) ?? places[0];
-    for (const place of places) if (place !== keep) place[0].seats[place[1]][field] = null;
-    clashes.add(plan.guests.find((g) => g.id === guestId).name);
-  }
-}
-
-// mergePlans(base, mine, theirs): base is the plan both phones last agreed
-// on (null if unknown), mine is this phone's, theirs is already on the
-// server. Returns the merged plan and the names of what both changed, where
-// theirs was kept. Then the plan's rules are put back: one Seat per Guest,
-// one Seat per Backup guest, nobody backs up their own Seat, and nothing
-// points at a deleted Guest or Category.
-export function mergePlans(base, mine, theirs) {
-  const clashes = new Set();
-  const lists = ['guests', 'tables', 'categories'];
-  const plan = mergeFields(base, mine, theirs, lists).value;
-  plan.updatedAt = [mine.updatedAt, theirs.updatedAt].sort().at(-1) ?? null;
-  plan.categories = mergeList(base?.categories, mine.categories, theirs.categories, mergeFields, clashes);
-  plan.guests = mergeList(base?.guests, mine.guests, theirs.guests, mergeFields, clashes);
-  plan.tables = mergeList(base?.tables, mine.tables, theirs.tables, mergeTable, clashes);
-
-  const guests = new Set(plan.guests.map((g) => g.id));
-  const categories = new Set(plan.categories.map((c) => c.id));
-  for (const g of plan.guests) if (g.categoryId && !categories.has(g.categoryId)) g.categoryId = null;
-  for (const s of plan.tables.flatMap((t) => t.seats)) {
-    if (s.guestId && !guests.has(s.guestId)) s.guestId = null;
-    if (s.backupId && !guests.has(s.backupId)) s.backupId = null;
-  }
-  oneSeatEach(plan, theirs, 'guestId', clashes);
-  oneSeatEach(plan, theirs, 'backupId', clashes);
-  for (const s of plan.tables.flatMap((t) => t.seats)) if (s.backupId === s.guestId) s.backupId = null;
-  return { plan, clashes: [...clashes] };
+// One line about a guest, for the hover or press-and-hold tip.
+export function guestSummary(plan, guestId) {
+  const guest = plan.guests.find((g) => g.id === guestId);
+  if (!guest) return '';
+  const category = plan.categories.find((c) => c.id === guest.categoryId)?.name ?? 'Uncategorised';
+  const rsvp = guest.rsvp === 'invited' ? 'no RSVP yet' : `RSVP ${guest.rsvp}`;
+  return `${guest.name} · ${category} · ${rsvp}`;
 }

@@ -161,3 +161,14 @@ flowchart TD
   who -- "neither, or both the same" --> same["Unchanged"]
   gone & one & both & same --> rules["Rules back in place: one Seat per Guest<br/>and per Backup guest (the synced one stays),<br/>nothing points at a deleted Guest or Category,<br/>a Table keeps every filled Seat"]
 ```
+
+## Names, zoom and the Guest tip (#27)
+
+```mermaid
+flowchart TD
+  draw["Draw each Seat"] --> name["Shown Guest's name beside the Seat<br/>(cut to 8 letters + …)"]
+  zoom([− / + buttons]) --> scale["Floor plan at 1×, 1.5×, 2.25× or 3.4×;<br/>scrolls when bigger; saved in wp.zoom"]
+  hover([Mouse over a name chip or Seat]) --> tip["Tip: plan.js guestSummary<br/>'Ann · Her family · RSVP yes'"]
+  hold([Finger held still 0.5 s on a name or Seat]) --> tip
+  hold --> nosheet["Lifting the finger hides the tip;<br/>no sheet opens"]
+```

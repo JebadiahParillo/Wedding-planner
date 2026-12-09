@@ -30,7 +30,12 @@ with scopes #8 to #12. What works:
 - Tables: "Add table" opens Edit table (name, Seats, who sits where, a
   Backup guest per Seat, delete). Drag a Table to move it; it snaps to a grid.
   20 Tables fit on a phone screen.
-- Seating by drag: onto a Seat, onto a Table (first empty Seat), between
+- The Floor plan shows each Guest's name beside their Seat; the − and +
+  buttons zoom in so the names are easy to read (the zoom is remembered).
+- Hover a name or a Seat with a mouse, or press and hold it with a finger,
+  to see the Guest's Category and RSVP.
+- Seating by drag (on a phone, move the name sideways towards the tables;
+  up or down scrolls the list): onto a Seat, onto a Table (first empty Seat), between
   Tables (onto a taken Seat swaps), or off every Table to unseat.
 - A Seat whose Guest said no shows its Backup guest, and the Table gets a
   red ring. Each Table shows "confirmed/seats · invited/seats".
