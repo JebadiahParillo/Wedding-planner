@@ -96,3 +96,12 @@ test('pasteIntoCategory uses a category by name, or adds it with the next colour
   assert.deepEqual(plan.guests.map((g) => g.categoryId),
     [plan.categories[0].id, plan.categories[0].id, plan.categories[1].id, null]);
 });
+
+test('guestSummary names the guest, their category and RSVP', async () => {
+  const { guestSummary } = await import('../app/plan.js');
+  let { plan, ann, dan } = setup();
+  plan = setRsvp(plan, ann, 'yes');
+  assert.equal(guestSummary(plan, ann), 'Ann · Her family · RSVP yes');
+  assert.equal(guestSummary(plan, dan), 'Dan · Uncategorised · no RSVP yet');
+  assert.equal(guestSummary(plan, 'nobody'), '');
+});

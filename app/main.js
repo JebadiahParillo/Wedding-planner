@@ -6,7 +6,7 @@ import {
   renameTable, setSeatCount, deleteTable, nextTableSpot, TABLE_STEP,
   addGuest, renameGuest, setCategory, setRsvp, deleteGuest, renameCategory, recolourCategory,
   deleteCategory, peopleList, guestTable, shownGuest, tableFlagged, backupChoices, setBackup,
-  restorePrevious, pasteIntoCategory,
+  restorePrevious, pasteIntoCategory, guestSummary,
 } from './plan.js';
 import { newSyncId, newSyncKey, syncLink, parseSyncLink, syncNow } from './sync.js';
 
@@ -58,7 +58,7 @@ function say(text) {
 // --- drawing -------------------------------------------------------------
 
 const CELL = 2; // floor plan units per grid cell
-const PAD = 5; // room around a table's centre for its seats
+const PAD = 9; // room around a table's centre for its seats and names
 const MIN_COLUMNS = 4; // the floor plan is never narrower than a row of tables
 const guestName = (id) => plan.guests.find((g) => g.id === id)?.name;
 
@@ -74,6 +74,17 @@ function fitFloor(floor) {
   const width = Math.max(span, ...plan.tables.map((t) => t.x * CELL + 2 * PAD));
   const height = Math.max(span, ...plan.tables.map((t) => t.y * CELL + 2 * PAD));
   floor.setAttribute('viewBox', `0 0 ${width} ${height}`);
+}
+
+// A guest's name just outside their seat, reading away from the table.
+function seatName(name, angle) {
+  const cos = Math.cos(angle);
+  const text = svg('text', {
+    x: (5 * cos).toFixed(2), y: (5 * Math.sin(angle) + 0.25).toFixed(2), class: 'name',
+  });
+  text.style.textAnchor = cos > 0.3 ? 'start' : cos < -0.3 ? 'end' : 'middle';
+  text.textContent = name.length > 9 ? `${name.slice(0, 8)}…` : name;
+  return text;
 }
 
 function render() {
@@ -111,9 +122,11 @@ function render() {
       });
       dot.dataset.seatIndex = i;
       if (name) dot.dataset.guestId = seat.guestId;
+      if (shown) dot.dataset.shownId = shown.id;
       const colour = shown && guestColour(plan, shown.id);
       if (colour) dot.style.fill = colour;
       g.append(dot);
+      if (shown) g.append(seatName(shown.name, angle));
     });
     floor.append(g);
   }
@@ -169,15 +182,21 @@ document.addEventListener('touchmove', (e) => { if (dragging) e.preventDefault()
 // Name chips allow vertical panning (touch-action: pan-y), so moving a finger
 // up or down the People panel scrolls it and the browser cancels the drag;
 // moving sideways pulls the name out towards the floor plan.
-function track(event, { onMove, onDrop, onTap, sideways = false }) {
+function track(event, { onMove, onDrop, onTap, onHold, sideways = false }) {
   const el = event.currentTarget;
   const x0 = event.clientX;
   const y0 = event.clientY;
   let moved = false;
+  let held = false;
   if (event.pointerType === 'mouse') event.preventDefault(); // no text selection
+  // Press and hold (a finger that stays still) shows the tip instead of a tap.
+  const holdTimer = onHold && event.pointerType !== 'mouse'
+    ? setTimeout(() => { held = true; onHold(); }, 500) : null;
   el.setPointerCapture(event.pointerId);
   const move = (e) => {
     if (!moved && Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return;
+    clearTimeout(holdTimer);
+    if (held) return undefined;
     if (!moved && sideways && e.pointerType !== 'mouse'
       && Math.abs(e.clientY - y0) > Math.abs(e.clientX - x0)) return stop(); // a scroll
     moved = true;
@@ -185,6 +204,7 @@ function track(event, { onMove, onDrop, onTap, sideways = false }) {
     onMove(e, e.clientX - x0, e.clientY - y0);
   };
   const stop = () => {
+    clearTimeout(holdTimer);
     dragging = false;
     el.removeEventListener('pointermove', move);
     el.removeEventListener('pointerup', end);
@@ -193,6 +213,7 @@ function track(event, { onMove, onDrop, onTap, sideways = false }) {
   };
   const end = (e) => {
     stop();
+    if (held) return hideTip();
     if (e.type !== 'pointerup') return onDrop(null);
     if (!moved) return onTap?.();
     return onDrop(e, e.clientX - x0, e.clientY - y0);
@@ -216,6 +237,7 @@ function dragGuest(event, guestId, fromSeat) {
   let ghost = null;
   track(event, {
     sideways: event.currentTarget.id === 'unseated',
+    onHold: () => showTip(guestId, event.clientX, event.clientY),
     onTap: () => openGuestSheet(guestId),
     onMove(e) {
       if (!ghost) {
@@ -525,6 +547,42 @@ $('replace-ok').addEventListener('click', () => {
   pendingFile = null;
   $('replace-sheet').hidden = true;
 });
+
+// --- tip: a guest's category on hover (mouse) or press and hold (finger) ---
+
+function showTip(guestId, x, y) {
+  const tip = $('tip');
+  tip.textContent = guestSummary(plan, guestId);
+  tip.hidden = false;
+  tip.style.left = `${Math.min(x, window.innerWidth - tip.offsetWidth - 8)}px`;
+  tip.style.top = `${Math.max(8, y - tip.offsetHeight - 16)}px`;
+}
+function hideTip() { $('tip').hidden = true; }
+
+document.addEventListener('pointerover', (e) => {
+  if (e.pointerType !== 'mouse' || dragging) return;
+  const el = e.target.closest?.('li[data-guest-id], [data-seat-index][data-shown-id]');
+  if (el) showTip(el.dataset.shownId || el.dataset.guestId, e.clientX, e.clientY);
+  else hideTip();
+});
+
+// --- zoom ------------------------------------------------------------------
+
+const ZOOMS = [1, 1.5, 2.25, 3.4];
+const ZOOM_KEY = 'wp.zoom';
+let zoom = Math.max(0, ZOOMS.indexOf(Number(localStorage.getItem(ZOOM_KEY))));
+
+function applyZoom() {
+  const size = `${ZOOMS[zoom] * 100}%`;
+  $('floor').style.width = size;
+  $('floor').style.height = size;
+  $('zoom-out').disabled = zoom === 0;
+  $('zoom-in').disabled = zoom === ZOOMS.length - 1;
+  localStorage.setItem(ZOOM_KEY, String(ZOOMS[zoom]));
+}
+$('zoom-in').addEventListener('click', () => { zoom = Math.min(zoom + 1, ZOOMS.length - 1); applyZoom(); });
+$('zoom-out').addEventListener('click', () => { zoom = Math.max(zoom - 1, 0); applyZoom(); });
+applyZoom();
 
 // --- keyboard (Mac and PC) ----------------------------------------------------
 

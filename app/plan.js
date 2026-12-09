@@ -7,7 +7,7 @@ export const FILE_FORMAT = 'wedding-plan';
 export const DEFAULT_SEATS = 8;
 export const RSVPS = ['invited', 'yes', 'no'];
 export const MAX_SEATS = 20;
-export const TABLE_STEP = 5; // grid cells between new tables
+export const TABLE_STEP = 9; // grid cells between new tables (room for names)
 const TABLES_PER_ROW = 4;
 
 function newId() {
@@ -349,4 +349,13 @@ export function fromPlanFile(text) {
 export function restorePrevious(plan, previous) {
   if (!previous) throw new Error('No previous plan to restore');
   return { plan: copy(previous), previous: copy(plan) };
+}
+
+// One line about a guest, for the hover or press-and-hold tip.
+export function guestSummary(plan, guestId) {
+  const guest = plan.guests.find((g) => g.id === guestId);
+  if (!guest) return '';
+  const category = plan.categories.find((c) => c.id === guest.categoryId)?.name ?? 'Uncategorised';
+  const rsvp = guest.rsvp === 'invited' ? 'no RSVP yet' : `RSVP ${guest.rsvp}`;
+  return `${guest.name} · ${category} · ${rsvp}`;
 }

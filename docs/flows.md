@@ -142,3 +142,14 @@ flowchart TD
   rev -- "no (409)" --> lost[("This phone's plan<br/>to wp.previous")] --> theirs["Show the other phone's plan<br/>and say so"]
   push -. offline .-> wait["Status: Offline;<br/>retry on open or reconnect"]
 ```
+
+## Names, zoom and the Guest tip (#27)
+
+```mermaid
+flowchart TD
+  draw["Draw each Seat"] --> name["Shown Guest's name beside the Seat<br/>(cut to 8 letters + …)"]
+  zoom([− / + buttons]) --> scale["Floor plan at 1×, 1.5×, 2.25× or 3.4×;<br/>scrolls when bigger; saved in wp.zoom"]
+  hover([Mouse over a name chip or Seat]) --> tip["Tip: plan.js guestSummary<br/>'Ann · Her family · RSVP yes'"]
+  hold([Finger held still 0.5 s on a name or Seat]) --> tip
+  hold --> nosheet["Lifting the finger hides the tip;<br/>no sheet opens"]
+```
