@@ -5,6 +5,10 @@
 export const PLAN_VERSION = 1;
 export const FILE_FORMAT = 'wedding-plan';
 export const DEFAULT_SEATS = 8;
+export const RSVPS = ['invited', 'yes', 'no'];
+export const MAX_SEATS = 20;
+export const TABLE_STEP = 5; // grid cells between new tables
+const TABLES_PER_ROW = 4;
 
 function newId() {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -21,7 +25,7 @@ export function emptyPlan() {
 
 export function addCategory(plan, { name, colour }) {
   const next = copy(plan);
-  next.categories.push({ id: newId(), name, colour });
+  next.categories.push({ id: newId(), name: needName(name, 'category'), colour });
   return next;
 }
 
@@ -35,11 +39,154 @@ export function pasteGuests(plan, text, categoryId) {
   return next;
 }
 
+function needName(name, what) {
+  const trimmed = name.trim();
+  if (!trimmed) throw new Error(`A ${what} needs a name`);
+  return trimmed;
+}
+
+function findGuest(plan, guestId) {
+  const guest = plan.guests.find((g) => g.id === guestId);
+  if (!guest) throw new Error('No such guest');
+  return guest;
+}
+
+function findCategory(plan, categoryId) {
+  const category = plan.categories.find((c) => c.id === categoryId);
+  if (!category) throw new Error('No such category');
+  return category;
+}
+
+export function addGuest(plan, { name, categoryId }) {
+  const next = copy(plan);
+  next.guests.push({ id: newId(), name: needName(name, 'guest'), rsvp: 'invited', categoryId });
+  return next;
+}
+
+export function renameGuest(plan, guestId, name) {
+  const next = copy(plan);
+  findGuest(next, guestId).name = needName(name, 'guest');
+  return next;
+}
+
+export function setCategory(plan, guestId, categoryId) {
+  const next = copy(plan);
+  if (categoryId !== null) findCategory(next, categoryId);
+  findGuest(next, guestId).categoryId = categoryId;
+  return next;
+}
+
+export function setRsvp(plan, guestId, rsvp) {
+  if (!RSVPS.includes(rsvp)) throw new Error(`RSVP is one of ${RSVPS.join(', ')}`);
+  const next = copy(plan);
+  findGuest(next, guestId).rsvp = rsvp;
+  return next;
+}
+
+// Empties their seat and clears them as anyone's backup guest.
+export function deleteGuest(plan, guestId) {
+  const next = copy(plan);
+  next.guests = next.guests.filter((g) => g.id !== guestId);
+  for (const t of next.tables) {
+    for (const s of t.seats) {
+      if (s.guestId === guestId) s.guestId = null;
+      if (s.backupId === guestId) s.backupId = null;
+    }
+  }
+  return next;
+}
+
+export function renameCategory(plan, categoryId, name) {
+  const next = copy(plan);
+  findCategory(next, categoryId).name = needName(name, 'category');
+  return next;
+}
+
+export function recolourCategory(plan, categoryId, colour) {
+  const next = copy(plan);
+  findCategory(next, categoryId).colour = colour;
+  return next;
+}
+
+// Its guests stay, uncategorised.
+export function deleteCategory(plan, categoryId) {
+  const next = copy(plan);
+  next.categories = next.categories.filter((c) => c.id !== categoryId);
+  for (const g of next.guests) if (g.categoryId === categoryId) g.categoryId = null;
+  return next;
+}
+
+// "Paste list" into a category named by the couple: an existing one with
+// that name, a new one (with the next colour) if there is none, or none if blank.
+export function pasteIntoCategory(plan, text, categoryName, colours) {
+  const name = categoryName.trim();
+  if (!name) return pasteGuests(plan, text, null);
+  let next = plan;
+  let category = next.categories.find((c) => c.name === name);
+  if (!category) {
+    next = addCategory(next, { name, colour: colours[next.categories.length % colours.length] });
+    category = next.categories.at(-1);
+  }
+  return pasteGuests(next, text, category.id);
+}
+
 export function addTable(plan, { name, x, y, seats = DEFAULT_SEATS }) {
   const next = copy(plan);
   next.tables.push({ id: newId(), name, x, y,
     seats: Array.from({ length: seats }, () => ({ guestId: null, backupId: null })) });
   return next;
+}
+
+function findTable(plan, tableId) {
+  const table = plan.tables.find((t) => t.id === tableId);
+  if (!table) throw new Error('No such table');
+  return table;
+}
+
+export function renameTable(plan, tableId, name) {
+  const next = copy(plan);
+  const trimmed = name.trim();
+  if (!trimmed) throw new Error('A table needs a name');
+  findTable(next, tableId).name = trimmed;
+  return next;
+}
+
+// More seats are added at the end; fewer removes empty seats from the end,
+// and refuses while a guest sits in one of them.
+export function setSeatCount(plan, tableId, count) {
+  if (!Number.isInteger(count) || count < 1 || count > MAX_SEATS) {
+    throw new Error(`A table has 1 to ${MAX_SEATS} seats`);
+  }
+  const next = copy(plan);
+  const table = findTable(next, tableId);
+  const removed = table.seats.slice(count).filter((s) => s.guestId);
+  if (removed.length) {
+    const names = removed.map((s) => next.guests.find((g) => g.id === s.guestId)?.name).join(', ');
+    throw new Error(`Move ${names} to another seat first`);
+  }
+  table.seats = table.seats.slice(0, count);
+  while (table.seats.length < count) table.seats.push({ guestId: null, backupId: null });
+  return next;
+}
+
+// Its guests go back to unseated, since seating lives only on seats.
+export function deleteTable(plan, tableId) {
+  const next = copy(plan);
+  findTable(next, tableId);
+  next.tables = next.tables.filter((t) => t.id !== tableId);
+  return next;
+}
+
+// Where "Add table" puts a new table: the first spot, in rows of four, that
+// no table is already near.
+export function nextTableSpot(plan) {
+  const near = (x, y) => plan.tables.some((t) =>
+    Math.abs(t.x - x) < TABLE_STEP && Math.abs(t.y - y) < TABLE_STEP);
+  for (let i = 0; ; i++) {
+    const x = (i % TABLES_PER_ROW) * TABLE_STEP;
+    const y = Math.floor(i / TABLES_PER_ROW) * TABLE_STEP;
+    if (!near(x, y)) return { x, y };
+  }
 }
 
 // Dropping a guest on a table: first empty seat; they leave any other seat.
@@ -55,7 +202,56 @@ export function seatGuest(plan, guestId, tableId) {
     for (const s of t.seats) if (s.guestId === guestId) s.guestId = null;
   }
   seat.guestId = guestId;
+  if (seat.backupId === guestId) seat.backupId = null;
   return next;
+}
+
+// Where a guest sits, as { table, index }, or null when unseated.
+function findSeat(plan, guestId) {
+  for (const table of plan.tables) {
+    const index = table.seats.findIndex((s) => s.guestId === guestId);
+    if (index >= 0) return { table, index };
+  }
+  return null;
+}
+
+// Dropping a guest on a chosen seat. If someone holds it, they swap places
+// with the dragged guest, or go back to unseated if the dragged guest was.
+export function seatAt(plan, guestId, tableId, seatIndex) {
+  const next = copy(plan);
+  const table = next.tables.find((t) => t.id === tableId);
+  if (!table) throw new Error('No such table');
+  const seat = table.seats[seatIndex];
+  if (!seat) throw new Error('No such seat');
+  if (seat.guestId === guestId) return next;
+  const from = findSeat(next, guestId);
+  if (from) from.table.seats[from.index].guestId = seat.guestId;
+  seat.guestId = guestId;
+  if (seat.backupId === guestId) seat.backupId = null;
+  return next;
+}
+
+export function unseatGuest(plan, guestId) {
+  const next = copy(plan);
+  const at = findSeat(next, guestId);
+  if (at) at.table.seats[at.index].guestId = null;
+  return next;
+}
+
+// Tables sit on whole grid cells, never left of or above the floor plan.
+export function moveTable(plan, tableId, x, y) {
+  const next = copy(plan);
+  const table = next.tables.find((t) => t.id === tableId);
+  if (!table) throw new Error('No such table');
+  table.x = Math.max(0, Math.round(x));
+  table.y = Math.max(0, Math.round(y));
+  return next;
+}
+
+export function guestColour(plan, guestId) {
+  const guest = plan.guests.find((g) => g.id === guestId);
+  if (!guest) return null;
+  return plan.categories.find((c) => c.id === guest.categoryId)?.colour ?? null;
 }
 
 export function unseatedGuests(plan) {
@@ -63,10 +259,65 @@ export function unseatedGuests(plan) {
   return plan.guests.filter((g) => !seated.has(g.id));
 }
 
+// What the People panel lists. show: 'unseated' (default), 'all' or
+// 'no-rsvp'; categoryId: 'any' (default), 'none' or a category's id.
+export function peopleList(plan, { show = 'unseated', categoryId = 'any' }) {
+  let guests = show === 'unseated' ? unseatedGuests(plan) : plan.guests;
+  if (show === 'no-rsvp') guests = guests.filter((g) => g.rsvp === 'invited');
+  if (categoryId === 'none') return guests.filter((g) => g.categoryId === null);
+  if (categoryId !== 'any') return guests.filter((g) => g.categoryId === categoryId);
+  return guests;
+}
+
+export function guestTable(plan, guestId) {
+  return findSeat(plan, guestId)?.table ?? null;
+}
+
+// A seat's backup guest: who shows in it if its guest says no.
+export function setBackup(plan, tableId, seatIndex, backupId) {
+  const next = copy(plan);
+  const seat = findTable(next, tableId).seats[seatIndex];
+  if (!seat) throw new Error('No such seat');
+  if (backupId !== null) findGuest(next, backupId);
+  if (backupId !== null && backupId === seat.guestId) {
+    throw new Error('A guest cannot be the backup for their own seat');
+  }
+  const elsewhere = next.tables.some((t) => t.seats.some((s) => s !== seat && s.backupId === backupId));
+  if (backupId !== null && elsewhere) {
+    throw new Error(`${findGuest(next, backupId).name} is already the backup for another seat`);
+  }
+  seat.backupId = backupId;
+  return next;
+}
+
+// Who a seat shows: its guest, or, if they said no, its backup guest while
+// that backup is unseated and hasn't said no too (so nobody shows twice).
+export function shownGuest(plan, seat) {
+  const byId = (id) => plan.guests.find((g) => g.id === id);
+  const guest = byId(seat.guestId);
+  if (!guest || guest.rsvp !== 'no') return guest ?? null;
+  const backup = byId(seat.backupId);
+  if (backup && backup.rsvp !== 'no' && !findSeat(plan, backup.id)) return backup;
+  return guest;
+}
+
+// A table is flagged while any of its seated guests has said no.
+export function tableFlagged(plan, table) {
+  return table.seats.some((s) => plan.guests.find((g) => g.id === s.guestId)?.rsvp === 'no');
+}
+
+// Who can be picked as a seat's backup guest: its current one, plus anyone
+// unseated who hasn't said no and backs up no other seat.
+export function backupChoices(plan, tableId, seatIndex) {
+  const seat = findTable(plan, tableId).seats[seatIndex];
+  const taken = new Set(plan.tables.flatMap((t) => t.seats.map((s) => s.backupId)));
+  return plan.guests.filter((g) => g.id === seat.backupId
+    || (unseatedGuests(plan).includes(g) && g.rsvp !== 'no' && !taken.has(g.id)));
+}
+
 // Confirmed = seats showing a guest who said yes; invited = seats showing anyone.
 export function tableCounts(plan, table) {
-  const byId = new Map(plan.guests.map((g) => [g.id, g]));
-  const shown = table.seats.map((s) => byId.get(s.guestId)).filter(Boolean);
+  const shown = table.seats.map((s) => shownGuest(plan, s)).filter(Boolean);
   return { confirmed: shown.filter((g) => g.rsvp === 'yes').length,
     invited: shown.length, seats: table.seats.length };
 }
@@ -91,4 +342,11 @@ export function fromPlanFile(text) {
     throw new Error('This plan file is from a newer version of the app. Update the app first.');
   }
   return file.plan;
+}
+
+// "Restore previous plan": the previous plan comes back, and the plan it
+// replaces is kept as the previous one, so a second restore undoes the first.
+export function restorePrevious(plan, previous) {
+  if (!previous) throw new Error('No previous plan to restore');
+  return { plan: copy(previous), previous: copy(plan) };
 }

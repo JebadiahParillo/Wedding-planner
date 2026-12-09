@@ -1,8 +1,9 @@
 # Wedding Planner
 
-A phone app for laying out wedding seating: drag tables around a floor plan,
-add guests by name, and place people at tables. It runs from the iPhone home
-screen, works offline, and keeps the plan on the phone. Couples swap plans by
+A web app for laying out wedding seating: drag tables around a floor plan,
+add guests by name, and place people at tables. It runs from the iPhone or Android
+home screen, or in Chrome, Firefox, Safari or Edge on a Mac or PC; it works
+offline and keeps the plan on the device. Couples swap plans by
 sharing a plan file.
 
 - Live (staging until the MVP ships): https://jebadiahparillo.github.io/Wedding-planner/
@@ -12,11 +13,31 @@ sharing a plan file.
 
 ## Status
 
-Phase 4 of ai-workflow's
+Phase 5 of ai-workflow's
 [new-application track](https://github.com/JebadiahParillo/ai-workflow/blob/main/skills/start/tracks/new-app.md):
-the walking skeleton. You can paste guests into a category, add tables,
-drag a guest onto a table, share the plan file and open it again, offline.
-The MVP scopes come next (`/new-app mvp`).
+the MVP, spec [#7](https://github.com/JebadiahParillo/Wedding-planner/issues/7)
+with scopes #8 to #12. What works:
+
+- Guests: paste a list into a Category, add one with "+ Guest", tap a name
+  to change its name, Category or RSVP (invited, yes, no), or delete it.
+- People panel: Unseated, All or No RSVP yet, a Category filter, a count,
+  and the People button hides it so the Floor plan gets the screen.
+- Tables: "Add table" opens Edit table (name, Seats, who sits where, a
+  Backup guest per Seat, delete). Drag a Table to move it; it snaps to a grid.
+  20 Tables fit on a phone screen.
+- Seating by drag: onto a Seat, onto a Table (first empty Seat), between
+  Tables (onto a taken Seat swaps), or off every Table to unseat.
+- A Seat whose Guest said no shows its Backup guest, and the Table gets a
+  red ring. Each Table shows "confirmed/seats · invited/seats".
+- Mac and PC: drag with the mouse; Tab to a Table or name and press Enter to
+  open it, Escape to close. The Guest sheet's Table picker seats a Guest
+  without dragging.
+- Menu: Share plan, Open plan (keeps the Previous plan), Categories,
+  Restore previous plan, and when the plan was last shared.
+
+Still to check on the iPhone (see the pitch's spikes): drag feel, 20 Tables
+legible, `.json` in the share sheet, the Files picker, the home-screen app
+offline.
 
 ## Run it locally
 
@@ -32,13 +53,14 @@ There is no build step: `app/` is what gets deployed.
 
 ```
 npm ci
-npx playwright install webkit   # once; add --with-deps on Linux CI
-scripts/check                   # unit tests, syntax, end-to-end as an iPhone
+npx playwright install webkit chromium firefox   # once; add --with-deps on Linux CI
+scripts/check                   # unit tests, syntax, end-to-end on iPhone, Android and desktop
 scripts/check --quick           # unit tests and syntax only
 ```
 
 Where WebKit can't be installed (Claude cloud sessions), run
-`E2E_BROWSER=chromium scripts/check`. CI always uses WebKit.
+`E2E_BROWSER=chromium scripts/check`: the iPhone tests run in Chromium and
+the Firefox and Safari projects are skipped. CI runs every project.
 
 ## Deploy
 

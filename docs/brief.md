@@ -39,6 +39,8 @@ table layout, and finds it easy enough to keep using.
   to the home screen: opens full screen, works offline, free to serve from
   GitHub Pages. A native App Store app needs a Mac and a $99/year Apple
   developer account, so it waits until she asks for it.
+  Added 2026-12-09 by Jeb: it must also work on Android phones and in
+  desktop browsers on a Mac or PC (Chrome, Firefox, Safari, Edge).
 - Data and accounts: everything stays on the phone. Guest names, RSVP
   status and seating only, kept in the browser's storage on the phone.
   No server holds data. A plan is shared by sending a file that the other

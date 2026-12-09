@@ -1,6 +1,7 @@
 // The walking skeleton: one trip through every part of the app, as in
 // docs/architecture.md "Seams and the done check".
 import { test, expect } from '@playwright/test';
+import { addTable } from './helpers.js';
 
 // The share sheet is the one thing stubbed: catch the file instead.
 test.beforeEach(async ({ page }) => {
@@ -29,13 +30,13 @@ test('paste, seat, persist, share and open a plan', async ({ page, context }) =>
   // Paste three guests into a new category.
   await page.getByRole('button', { name: 'Paste list' }).click();
   await page.getByLabel('Names, one per line').fill('Ann\nBob\nCat');
-  await page.getByLabel('Category').fill('Her family');
+  await page.getByLabel('Into category').fill('Her family');
   await page.getByRole('button', { name: 'Add guests' }).click();
-  const panel = page.getByRole('region', { name: 'Unseated guests' });
+  const panel = page.getByRole('region', { name: 'People' });
   await expect(panel.getByRole('listitem')).toHaveText(['Ann', 'Bob', 'Cat']);
 
   // Add a table and drag a guest onto it.
-  await page.getByRole('button', { name: 'Add table' }).click();
+  await addTable(page);
   const table = page.locator('[data-table-id]').first();
   await expect(table).toContainText('0/8 · 0/8');
   await dragTo(page, panel.getByText('Ann'), table);
@@ -47,6 +48,7 @@ test('paste, seat, persist, share and open a plan', async ({ page, context }) =>
   await expect(page.locator('[data-table-id]').first()).toContainText('0/8 · 1/8');
 
   // Share the plan file.
+  await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Share plan' }).click();
   await page.waitForFunction(() => window.__shared);
   const shared = await page.evaluate(() => window.__shared);
@@ -70,8 +72,8 @@ async function seatOneGuest(page) {
   await page.getByRole('button', { name: 'Paste list' }).click();
   await page.getByLabel('Names, one per line').fill('Ann');
   await page.getByRole('button', { name: 'Add guests' }).click();
-  await page.getByRole('button', { name: 'Add table' }).click();
-  await dragTo(page, page.getByRole('region', { name: 'Unseated guests' }).getByText('Ann'),
+  await addTable(page);
+  await dragTo(page, page.getByRole('region', { name: 'People' }).getByText('Ann'),
     page.locator('[data-table-id]').first());
   await expect(page.locator('[data-table-id]').first()).toContainText('0/8 · 1/8');
 }
@@ -105,7 +107,7 @@ test('opens offline once the service worker has the app @chromium', async ({ pag
 
 test('a file that is not a plan file is refused and changes nothing', async ({ page }) => {
   await page.goto('./');
-  await page.getByRole('button', { name: 'Add table' }).click();
+  await addTable(page);
   await page.getByLabel('Open plan').setInputFiles({
     name: 'notes.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}'),
   });

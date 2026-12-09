@@ -30,3 +30,86 @@ flowchart TD
   ask -- yes --> prev[("Current plan to wp.previous")] --> save
   ask -- cancel --> page
 ```
+
+## Seating by drag (#8)
+
+Every drag starts with a press. A press that moves less than 6 px is a tap
+(it opens a sheet, see below); anything more is a drag. What the finger
+lands on decides the rule in `plan.js`.
+
+```mermaid
+flowchart TD
+  press([Press]) --> what{"What was pressed?"}
+  what -- "name chip in People panel" --> guest["Drag a Guest<br/>(ghost chip follows the finger)"]
+  what -- "Seat holding a Guest" --> guest
+  what -- "Table body" --> table["Drag the Table"] --> snap["plan.js: moveTable<br/>snaps to whole grid cells"]
+  guest --> drop{"Lifted over?"}
+  drop -- "a Seat" --> seatat["plan.js: seatAt<br/>occupied: swap if the Guest came from a Seat,<br/>else its Guest goes back to Unseated"]
+  drop -- "a Table, not a Seat" --> seatg["plan.js: seatGuest<br/>first empty Seat; a full Table refuses with a message"]
+  drop -- "anywhere else, from a Seat" --> unseat["plan.js: unseatGuest"]
+  drop -- "anywhere else, from the panel" --> nothing["Nothing changes"]
+  seatat & seatg & unseat & snap --> save[("Autosave to wp.plan")]
+```
+
+## Setting up Tables (#9)
+
+```mermaid
+flowchart TD
+  add([Add table]) --> spot["plan.js: nextTableSpot<br/>first free spot, rows of four"] --> addt["plan.js: addTable (8 Seats)"] --> sheet
+  tap([Tap a Table]) --> sheet["Edit table sheet<br/>name, Seats, who sits where"]
+  sheet -- Done --> rules["plan.js: renameTable, setSeatCount<br/>more Seats: added at the end<br/>fewer: only empty Seats from the end, else a message"]
+  sheet -- "Delete table" --> del["plan.js: deleteTable<br/>its Guests become Unseated"]
+  rules & del --> save[("Autosave to wp.plan")] --> fit["Floor plan viewBox grows to fit<br/>the furthest Table"]
+```
+
+## Guests, Categories and the People panel (#10)
+
+```mermaid
+flowchart TD
+  panel["People panel<br/>Show: Unseated | All | No RSVP yet<br/>Category filter; '3 unseated of 40'"] --> pl["plan.js: peopleList"]
+  newg([+ Guest]) --> gsheet["Guest sheet<br/>name, Category, RSVP, Table or Unseated"]
+  tapchip([Tap a name chip or a Seat with a Guest]) --> gsheet
+  gsheet -- Done --> grules["plan.js: addGuest / renameGuest,<br/>setCategory, setRsvp; Table picker:<br/>seatGuest or unseatGuest"]
+  gsheet -- "Delete guest" --> gdel["plan.js: deleteGuest<br/>empties their Seat, clears them as a Backup guest"]
+  menu([Menu → Categories]) --> csheet["Categories sheet"] --> crules["plan.js: addCategory, renameCategory,<br/>recolourCategory, deleteCategory<br/>(its Guests become Uncategorised)"]
+  toggle([People button]) --> hide["Panel hides; Floor plan takes the width"]
+  grules & gdel & crules --> save[("Autosave to wp.plan")] --> panel
+```
+
+## RSVPs and Backup guests (#11)
+
+```mermaid
+flowchart TD
+  rsvp([Guest sheet: RSVP invited / yes / no]) --> setr["plan.js: setRsvp"]
+  backup([Edit table: Backup for seat N]) --> setb["plan.js: setBackup<br/>choices: Unseated Guests not a no (backupChoices)"]
+  setr & setb --> save[("Autosave to wp.plan")] --> draw["Draw each Seat with plan.js: shownGuest"]
+  draw --> q{"Seat's Guest said no?"}
+  q -- no --> g["Shows the Guest"]
+  q -- yes --> b{"Backup guest set, Unseated<br/>and not a no?"}
+  b -- yes --> bk["Shows the Backup guest (dashed ring)"]
+  b -- no --> dn["Shows the Guest, faded with a red ring"]
+  g & bk & dn --> counts["plan.js: tableCounts on shown Guests<br/>confirmed = yes, invited = anyone shown"]
+  q -- yes --> flag["plan.js: tableFlagged<br/>Table drawn with a red ring"]
+```
+
+## Menu: keeping the Plan safe (#12)
+
+```mermaid
+flowchart TD
+  menu([Menu]) --> last["'Last shared today' / date /<br/>'Never shared. Share the plan to keep a copy.'"]
+  menu --> share["Share plan"] --> stamp[("lastExportedAt saved")]
+  menu --> open["Open plan"] --> keep[("Current plan to wp.previous")] --> replaced["Opened plan in wp.plan"]
+  menu --> restore{"Restore previous plan<br/>(shown only when wp.previous exists)"}
+  restore --> swap["plan.js: restorePrevious<br/>swaps wp.plan and wp.previous,<br/>so a second restore undoes it"]
+```
+
+## Mac and PC (keyboard and mouse)
+
+The mouse uses the same Pointer Events path as a finger. With a keyboard:
+
+```mermaid
+flowchart LR
+  tab([Tab]) --> focus["A Table or a name chip"] -- "Enter / Space" --> sheet["Edit table or Guest sheet"]
+  sheet -- "Guest sheet: Table picker" --> seat["plan.js: seatGuest / unseatGuest"]
+  sheet -- Escape --> closed["Sheet and menu close"]
+```

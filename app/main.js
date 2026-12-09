@@ -1,8 +1,12 @@
 // The app page: draws the plan, handles drag and sheets, autosaves.
 // It holds no rules of its own; it asks plan.js.
 import {
-  emptyPlan, addCategory, pasteGuests, addTable, seatGuest, tableCounts,
-  unseatedGuests, toPlanFile, fromPlanFile,
+  emptyPlan, addCategory, addTable, seatGuest, tableCounts,
+  unseatedGuests, toPlanFile, fromPlanFile, seatAt, unseatGuest, moveTable, guestColour,
+  renameTable, setSeatCount, deleteTable, nextTableSpot, TABLE_STEP,
+  addGuest, renameGuest, setCategory, setRsvp, deleteGuest, renameCategory, recolourCategory,
+  deleteCategory, peopleList, guestTable, shownGuest, tableFlagged, backupChoices, setBackup,
+  restorePrevious, pasteIntoCategory,
 } from './plan.js';
 
 const PLAN_KEY = 'wp.plan';
@@ -41,84 +45,207 @@ function say(text) {
 
 // --- drawing -------------------------------------------------------------
 
+const CELL = 2; // floor plan units per grid cell
+const PAD = 5; // room around a table's centre for its seats
+const MIN_COLUMNS = 4; // the floor plan is never narrower than a row of tables
+const guestName = (id) => plan.guests.find((g) => g.id === id)?.name;
+
+function svg(tag, attrs = {}) {
+  const el = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+  return el;
+}
+
+// The viewBox grows to fit the furthest table, so every table stays on screen.
+function fitFloor(floor) {
+  const span = (TABLE_STEP * CELL) * (MIN_COLUMNS - 1) + 2 * PAD;
+  const width = Math.max(span, ...plan.tables.map((t) => t.x * CELL + 2 * PAD));
+  const height = Math.max(span, ...plan.tables.map((t) => t.y * CELL + 2 * PAD));
+  floor.setAttribute('viewBox', `0 0 ${width} ${height}`);
+}
+
 function render() {
   const floor = $('floor');
   floor.replaceChildren();
+  fitFloor(floor);
   for (const table of plan.tables) {
     const { confirmed, invited, seats } = tableCounts(plan, table);
-    const g = document.createElementNS(SVG, 'g');
+    const g = svg('g', { transform: `translate(${table.x * CELL + PAD} ${table.y * CELL + PAD})` });
     g.dataset.tableId = table.id;
-    g.setAttribute('transform', `translate(${table.x * 2 + 6} ${table.y * 2 + 6})`);
-    const circle = document.createElementNS(SVG, 'circle');
-    circle.setAttribute('r', '4');
-    circle.setAttribute('class', 'table');
-    g.append(circle);
-    table.seats.forEach((seat, i) => {
-      const angle = (2 * Math.PI * i) / seats;
-      const dot = document.createElementNS(SVG, 'circle');
-      dot.setAttribute('cx', (5 * Math.cos(angle)).toFixed(2));
-      dot.setAttribute('cy', (5 * Math.sin(angle)).toFixed(2));
-      dot.setAttribute('r', '0.8');
-      const guest = plan.guests.find((x) => x.id === seat.guestId);
-      const colour = guest && plan.categories.find((c) => c.id === guest.categoryId)?.colour;
-      dot.setAttribute('class', guest ? 'seat taken' : 'seat');
-      if (colour) dot.setAttribute('fill', colour);
-      g.append(dot);
-    });
-    for (const [text, dy] of [[table.name, -0.6], [`${confirmed}/${seats} · ${invited}/${seats}`, 1.4]]) {
-      const label = document.createElementNS(SVG, 'text');
-      label.setAttribute('y', String(dy));
+    g.setAttribute('tabindex', '0');
+    g.append(svg('circle', { r: 3, class: 'table' }));
+    for (const [text, dy] of [[table.name, -0.3], [`${confirmed}/${seats} · ${invited}/${seats}`, 1.3]]) {
+      const label = svg('text', { y: dy });
       label.textContent = text;
       g.append(label);
     }
+    if (tableFlagged(plan, table)) g.dataset.flagged = 'true';
+    table.seats.forEach((seat, i) => {
+      const angle = (2 * Math.PI * i) / seats - Math.PI / 2;
+      const name = guestName(seat.guestId);
+      const shown = shownGuest(plan, seat);
+      let label = name || 'empty';
+      let state = name ? 'taken' : '';
+      if (shown && shown.id !== seat.guestId) {
+        label = `${shown.name} (backup for ${name})`;
+        state = 'taken backup';
+      } else if (shown?.rsvp === 'no') {
+        label = `${name} (said no)`;
+        state = 'taken declined';
+      }
+      const dot = svg('circle', {
+        cx: (4 * Math.cos(angle)).toFixed(2), cy: (4 * Math.sin(angle)).toFixed(2), r: 0.8,
+        class: `seat ${state}`.trim(), 'aria-label': `Seat ${i + 1}: ${label}`,
+      });
+      dot.dataset.seatIndex = i;
+      if (name) dot.dataset.guestId = seat.guestId;
+      const colour = shown && guestColour(plan, shown.id);
+      if (colour) dot.style.fill = colour;
+      g.append(dot);
+    });
     floor.append(g);
   }
 
+  renderPeople();
+}
+
+// What the People panel is showing; not saved, it starts at Unseated.
+const filter = { show: 'unseated', categoryId: 'any' };
+
+function option(value, label) {
+  const o = document.createElement('option');
+  o.value = value;
+  o.textContent = label;
+  return o;
+}
+
+function renderPeople() {
+  const unseated = unseatedGuests(plan).length;
+  $('people-count').textContent = `${unseated} unseated of ${plan.guests.length}`;
+  const select = $('filter-category');
+  if (filter.categoryId !== 'any' && filter.categoryId !== 'none'
+    && !plan.categories.some((c) => c.id === filter.categoryId)) filter.categoryId = 'any';
+  select.replaceChildren(option('any', 'All categories'), option('none', 'Uncategorised'),
+    ...plan.categories.map((c) => option(c.id, c.name)));
+  select.value = filter.categoryId;
+  $('category-names').replaceChildren(...plan.categories.map((c) => option(c.name, c.name)));
+
   const list = $('unseated');
   list.replaceChildren();
-  for (const guest of unseatedGuests(plan)) {
+  for (const guest of peopleList(plan, filter)) {
     const li = document.createElement('li');
     li.textContent = guest.name;
     li.dataset.guestId = guest.id;
-    const colour = plan.categories.find((c) => c.id === guest.categoryId)?.colour;
+    li.tabIndex = 0;
+    const colour = guestColour(plan, guest.id);
     if (colour) li.style.borderColor = colour;
+    if (guest.rsvp !== 'invited') li.dataset.rsvp = guest.rsvp;
     list.append(li);
   }
 }
 
-// --- drag a name onto a table (Pointer Events, see ADR 0003) -------------
+$('filter-show').addEventListener('change', (e) => { filter.show = e.target.value; renderPeople(); });
+$('filter-category').addEventListener('change', (e) => { filter.categoryId = e.target.value; renderPeople(); });
+
+// --- drag (Pointer Events, see ADR 0003) ----------------------------------
+
+// Follows one finger from press to lift. A press that barely moves is a tap.
+function track(event, { onMove, onDrop, onTap }) {
+  const el = event.currentTarget;
+  const x0 = event.clientX;
+  const y0 = event.clientY;
+  let moved = false;
+  event.preventDefault();
+  el.setPointerCapture(event.pointerId);
+  const move = (e) => {
+    if (!moved && Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return;
+    moved = true;
+    onMove(e, e.clientX - x0, e.clientY - y0);
+  };
+  const end = (e) => {
+    el.removeEventListener('pointermove', move);
+    el.removeEventListener('pointerup', end);
+    el.removeEventListener('pointercancel', end);
+    if (e.type !== 'pointerup') return onDrop(null);
+    if (!moved) return onTap?.();
+    return onDrop(e, e.clientX - x0, e.clientY - y0);
+  };
+  el.addEventListener('pointermove', move);
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+}
+
+function attempt(fn) {
+  try {
+    change(fn());
+    say('');
+  } catch (err) {
+    say(err.message);
+  }
+}
+
+// Drag a guest (from the panel or from a seat) and drop them somewhere.
+function dragGuest(event, guestId, fromSeat) {
+  let ghost = null;
+  track(event, {
+    onTap: () => openGuestSheet(guestId),
+    onMove(e) {
+      if (!ghost) {
+        ghost = document.createElement('div');
+        ghost.className = 'ghost';
+        ghost.textContent = guestName(guestId);
+        const colour = guestColour(plan, guestId);
+        if (colour) ghost.style.borderColor = colour;
+        document.body.append(ghost);
+      }
+      ghost.style.left = `${e.clientX}px`;
+      ghost.style.top = `${e.clientY}px`;
+    },
+    onDrop(e) {
+      ghost?.remove();
+      if (!e) return;
+      const under = document.elementFromPoint(e.clientX, e.clientY);
+      const seatEl = under?.closest('[data-seat-index]');
+      const tableEl = under?.closest('[data-table-id]');
+      if (seatEl) {
+        attempt(() => seatAt(plan, guestId, tableEl.dataset.tableId, Number(seatEl.dataset.seatIndex)));
+      } else if (tableEl) {
+        attempt(() => seatGuest(plan, guestId, tableEl.dataset.tableId));
+      } else if (fromSeat) {
+        attempt(() => unseatGuest(plan, guestId));
+      }
+    },
+  });
+}
+
+// Drag a table: it follows the finger, then snaps to the grid.
+function dragTable(event, tableEl) {
+  const table = plan.tables.find((t) => t.id === tableEl.dataset.tableId);
+  const scale = 1 / $('floor').getScreenCTM().a; // screen px to floor units
+  const base = [table.x * CELL + PAD, table.y * CELL + PAD];
+  track(event, {
+    onMove(e, dx, dy) {
+      tableEl.setAttribute('transform', `translate(${base[0] + dx * scale} ${base[1] + dy * scale})`);
+    },
+    onTap: () => openTableSheet(table.id),
+    onDrop(e, dx, dy) {
+      if (!e) return render();
+      return attempt(() => moveTable(plan, table.id, table.x + (dx * scale) / CELL,
+        table.y + (dy * scale) / CELL));
+    },
+  });
+}
 
 $('unseated').addEventListener('pointerdown', (event) => {
   const chip = event.target.closest('li[data-guest-id]');
-  if (!chip) return;
-  event.preventDefault();
-  chip.setPointerCapture(event.pointerId);
-  const ghost = chip.cloneNode(true);
-  ghost.className = 'ghost';
-  document.body.append(ghost);
-  const follow = (e) => {
-    ghost.style.left = `${e.clientX}px`;
-    ghost.style.top = `${e.clientY}px`;
-  };
-  follow(event);
-  const end = (e) => {
-    chip.removeEventListener('pointermove', follow);
-    chip.removeEventListener('pointerup', end);
-    chip.removeEventListener('pointercancel', end);
-    ghost.remove();
-    if (e.type !== 'pointerup') return;
-    const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-table-id]');
-    if (!target) return;
-    try {
-      change(seatGuest(plan, chip.dataset.guestId, target.dataset.tableId));
-      say('');
-    } catch (err) {
-      say(err.message);
-    }
-  };
-  chip.addEventListener('pointermove', follow);
-  chip.addEventListener('pointerup', end);
-  chip.addEventListener('pointercancel', end);
+  if (chip) dragGuest(event, chip.dataset.guestId, Boolean(guestTable(plan, chip.dataset.guestId)));
+});
+
+$('floor').addEventListener('pointerdown', (event) => {
+  const seatEl = event.target.closest('[data-seat-index]');
+  const tableEl = event.target.closest('[data-table-id]');
+  if (seatEl?.dataset.guestId) dragGuest(event, seatEl.dataset.guestId, true);
+  else if (tableEl) dragTable(event, tableEl);
 });
 
 // --- sheets and buttons --------------------------------------------------
@@ -127,24 +254,195 @@ $('paste-open').addEventListener('click', () => { $('paste-sheet').hidden = fals
 $('paste-cancel').addEventListener('click', () => { $('paste-sheet').hidden = true; });
 $('paste-sheet').addEventListener('submit', (event) => {
   event.preventDefault();
-  let next = plan;
-  const name = $('paste-category').value.trim();
-  let category = next.categories.find((c) => c.name === name);
-  if (name && !category) {
-    next = addCategory(next, { name, colour: COLOURS[next.categories.length % COLOURS.length] });
-    category = next.categories.at(-1);
-  }
-  change(pasteGuests(next, $('paste-names').value, category ? category.id : null));
+  change(pasteIntoCategory(plan, $('paste-names').value, $('paste-category').value, COLOURS));
   event.target.reset();
   $('paste-sheet').hidden = true;
 });
 
 $('add-table').addEventListener('click', () => {
-  const n = plan.tables.length;
-  change(addTable(plan, { name: `Table ${n + 1}`, x: (n % 3) * 6, y: Math.floor(n / 3) * 6 }));
+  change(addTable(plan, { name: `Table ${plan.tables.length + 1}`, ...nextTableSpot(plan) }));
+  openTableSheet(plan.tables.at(-1).id);
+});
+
+// --- Edit table sheet ------------------------------------------------------
+
+let editingTable = null;
+
+function openTableSheet(tableId) {
+  const table = plan.tables.find((t) => t.id === tableId);
+  editingTable = tableId;
+  $('table-name').value = table.name;
+  $('table-seats').value = table.seats.length;
+  renderSeatList(tableId);
+  $('table-sheet').hidden = false;
+}
+
+// Who sits where, with a Backup guest picker per seat.
+function renderSeatList(tableId) {
+  const table = plan.tables.find((t) => t.id === tableId);
+  const list = $('table-seat-list');
+  list.replaceChildren();
+  table.seats.forEach((seat, i) => {
+    const li = document.createElement('li');
+    const who = document.createElement('span');
+    const name = guestName(seat.guestId);
+    const rsvp = plan.guests.find((g) => g.id === seat.guestId)?.rsvp;
+    who.textContent = `Seat ${i + 1}: ${name || 'empty'}${rsvp === 'no' ? ' (said no)' : ''}`;
+    const backup = document.createElement('select');
+    backup.setAttribute('aria-label', `Backup for seat ${i + 1}`);
+    backup.replaceChildren(option('', 'No backup'),
+      ...backupChoices(plan, tableId, i).map((g) => option(g.id, g.name)));
+    backup.value = seat.backupId ?? '';
+    backup.disabled = !name;
+    backup.addEventListener('change', () => {
+      attempt(() => setBackup(plan, tableId, i, backup.value || null));
+      renderSeatList(tableId); // other seats' choices change too
+    });
+    li.append(who, backup);
+    list.append(li);
+  });
+}
+
+$('table-sheet').addEventListener('submit', (event) => {
+  event.preventDefault();
+  $('table-sheet').hidden = true;
+  attempt(() => setSeatCount(renameTable(plan, editingTable, $('table-name').value),
+    editingTable, Number($('table-seats').value)));
+});
+$('table-delete').addEventListener('click', () => {
+  $('table-sheet').hidden = true;
+  attempt(() => deleteTable(plan, editingTable));
+});
+
+// --- Guest sheet -----------------------------------------------------------
+
+let editingGuest = null; // null while adding a new guest
+
+function openGuestSheet(guestId) {
+  editingGuest = guestId;
+  const guest = plan.guests.find((g) => g.id === guestId);
+  $('guest-title').textContent = guest ? 'Guest' : 'New guest';
+  $('guest-name').value = guest?.name ?? '';
+  $('guest-category').replaceChildren(option('', 'Uncategorised'),
+    ...plan.categories.map((c) => option(c.id, c.name)));
+  $('guest-category').value = guest?.categoryId ?? (['any', 'none'].includes(filter.categoryId) ? '' : filter.categoryId);
+  for (const radio of document.querySelectorAll('input[name=rsvp]')) {
+    radio.checked = radio.value === (guest?.rsvp ?? 'invited');
+  }
+  $('guest-table').replaceChildren(option('', 'Unseated'),
+    ...plan.tables.map((t) => option(t.id, t.name)));
+  $('guest-table').value = (guest && guestTable(plan, guest.id)?.id) ?? '';
+  $('guest-delete').hidden = !guest;
+  $('guest-sheet').hidden = false;
+  if (!guest) $('guest-name').focus();
+}
+
+$('guest-new').addEventListener('click', () => openGuestSheet(null));
+$('guest-cancel').addEventListener('click', () => { $('guest-sheet').hidden = true; });
+$('guest-sheet').addEventListener('submit', (event) => {
+  event.preventDefault();
+  $('guest-sheet').hidden = true;
+  const name = $('guest-name').value;
+  const categoryId = $('guest-category').value || null;
+  const rsvp = document.querySelector('input[name=rsvp]:checked').value;
+  attempt(() => {
+    let next = plan;
+    let id = editingGuest;
+    if (id) {
+      next = renameGuest(next, id, name);
+    } else {
+      next = addGuest(next, { name, categoryId });
+      id = next.guests.at(-1).id;
+    }
+    next = setRsvp(setCategory(next, id, categoryId), id, rsvp);
+    const tableId = $('guest-table').value;
+    if (tableId === (guestTable(next, id)?.id ?? '')) return next;
+    return tableId ? seatGuest(next, id, tableId) : unseatGuest(next, id);
+  });
+});
+$('guest-delete').addEventListener('click', () => {
+  $('guest-sheet').hidden = true;
+  attempt(() => deleteGuest(plan, editingGuest));
+});
+
+// --- Categories sheet ------------------------------------------------------
+
+function renderCategories() {
+  const list = $('category-list');
+  list.replaceChildren();
+  for (const category of plan.categories) {
+    const li = document.createElement('li');
+    const name = document.createElement('input');
+    name.value = category.name;
+    name.setAttribute('aria-label', 'Category name');
+    name.addEventListener('change', () => {
+      attempt(() => renameCategory(plan, category.id, name.value));
+      renderCategories();
+    });
+    const colour = document.createElement('input');
+    colour.type = 'color';
+    colour.value = category.colour;
+    colour.setAttribute('aria-label', `Colour of ${category.name}`);
+    colour.addEventListener('change', () => attempt(() => recolourCategory(plan, category.id, colour.value)));
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.textContent = 'Delete';
+    del.className = 'danger';
+    del.setAttribute('aria-label', `Delete ${category.name}`);
+    del.addEventListener('click', () => {
+      attempt(() => deleteCategory(plan, category.id));
+      renderCategories();
+    });
+    li.append(colour, name, del);
+    list.append(li);
+  }
+}
+
+$('categories-open').addEventListener('click', () => {
+  closeMenu();
+  renderCategories();
+  $('categories-sheet').hidden = false;
+});
+$('category-add').addEventListener('click', () => {
+  const name = $('category-new').value;
+  attempt(() => addCategory(plan, { name, colour: COLOURS[plan.categories.length % COLOURS.length] }));
+  $('category-new').value = '';
+  renderCategories();
+});
+$('categories-sheet').addEventListener('submit', (event) => {
+  event.preventDefault();
+  $('categories-sheet').hidden = true;
+});
+
+// --- menu and panel --------------------------------------------------------
+
+function closeMenu() {
+  $('menu').hidden = true;
+  $('menu-open').setAttribute('aria-expanded', 'false');
+}
+function lastShared() {
+  if (!plan.lastExportedAt) return 'Never shared. Share the plan to keep a copy.';
+  const when = new Date(plan.lastExportedAt);
+  if (when.toDateString() === new Date().toDateString()) return 'Last shared today';
+  return `Last shared ${when.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
+}
+
+$('menu-open').addEventListener('click', () => {
+  const open = $('menu').hidden;
+  $('last-shared').textContent = lastShared();
+  $('restore').hidden = !localStorage.getItem(PREVIOUS_KEY);
+  $('menu').hidden = !open;
+  $('menu-open').setAttribute('aria-expanded', String(open));
+});
+$('people-toggle').addEventListener('click', () => {
+  const show = $('people').hidden;
+  $('people').hidden = !show;
+  $('people-toggle').setAttribute('aria-expanded', String(show));
+  $('people-toggle').setAttribute('aria-label', show ? 'Hide people' : 'Show people');
 });
 
 $('share').addEventListener('click', async () => {
+  closeMenu();
   const now = new Date();
   const text = toPlanFile(plan, now.toISOString());
   const name = `seating-plan-${now.toISOString().slice(0, 10)}.json`;
@@ -166,6 +464,7 @@ $('share').addEventListener('click', async () => {
 });
 
 $('open-file').addEventListener('change', async (event) => {
+  closeMenu();
   const [file] = event.target.files;
   event.target.value = '';
   if (!file) return;
@@ -177,6 +476,14 @@ $('open-file').addEventListener('change', async (event) => {
     say(err.message);
   }
 });
+$('restore').addEventListener('click', () => {
+  closeMenu();
+  attempt(() => {
+    const swapped = restorePrevious(plan, JSON.parse(localStorage.getItem(PREVIOUS_KEY)));
+    localStorage.setItem(PREVIOUS_KEY, JSON.stringify(swapped.previous));
+    return swapped.plan;
+  });
+});
 $('replace-cancel').addEventListener('click', () => {
   pendingFile = null;
   $('replace-sheet').hidden = true;
@@ -186,6 +493,26 @@ $('replace-ok').addEventListener('click', () => {
   change(pendingFile);
   pendingFile = null;
   $('replace-sheet').hidden = true;
+});
+
+// --- keyboard (Mac and PC) ----------------------------------------------------
+
+// Enter or Space opens what a tap opens; Escape closes sheets and the menu.
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    for (const sheet of document.querySelectorAll('.sheet')) sheet.hidden = true;
+    closeMenu();
+    return;
+  }
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  const target = event.target;
+  if (target.matches?.('li[data-guest-id]')) {
+    event.preventDefault();
+    openGuestSheet(target.dataset.guestId);
+  } else if (target.matches?.('g[data-table-id]')) {
+    event.preventDefault();
+    openTableSheet(target.dataset.tableId);
+  }
 });
 
 render();

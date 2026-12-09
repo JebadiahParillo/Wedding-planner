@@ -1,7 +1,7 @@
 # Wedding Planner
 
-A seating planner for one couple, as an offline web app on an iPhone home
-screen. No build step, no server, no runtime dependencies. How it's built:
+A seating planner for one couple, as an offline web app on an iPhone or
+Android home screen, or in a desktop browser on a Mac or PC. No build step, no server, no runtime dependencies. How it's built:
 docs/architecture.md and docs/adr/. Words: GLOSSARY.md (use them in code and UI).
 
 # Commands
@@ -9,7 +9,7 @@ docs/architecture.md and docs/adr/. Words: GLOSSARY.md (use them in code and UI)
 - Unit tests: npm test (node --test 'tests/*.test.js'); one file: node --test tests/plan.test.js
 - End-to-end: npx playwright test (one: npx playwright test -g "offline")
 - Run the app: npm run serve, then http://localhost:4173/
-- Install: npm ci, then npx playwright install webkit (CI adds --with-deps)
+- Install: npm ci, then npx playwright install webkit chromium firefox (CI adds --with-deps)
 
 # Rules
 - Write the failing test first. Never delete, skip or weaken a test to make it pass.
@@ -24,9 +24,10 @@ docs/architecture.md and docs/adr/. Words: GLOSSARY.md (use them in code and UI)
 
 # Gotchas
 - `node --test tests/` fails on Node 22 (a directory isn't a pattern); quote the glob.
-- Cloud sessions can't download WebKit. There, run E2E_BROWSER=chromium
-  scripts/check; CI always runs WebKit, so a WebKit-only failure shows up
-  only in CI.
+- Cloud sessions can't download WebKit or Firefox. There, run
+  E2E_BROWSER=chromium scripts/check: it runs the iPhone tests in Chromium
+  and skips the Firefox and Safari projects. CI runs them all, so a
+  WebKit- or Firefox-only failure shows up only in CI.
 - Tests tagged @chromium run in Chromium even in CI: Playwright's WebKit
   can't reload offline through a service worker.
 - @playwright/test is pinned to 1.63.0 to match the browsers preinstalled in
