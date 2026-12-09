@@ -39,8 +39,11 @@ with scopes #8 to #12. What works:
 - Mac and PC: drag with the mouse; Tab to a Table or name and press Enter to
   open it, Escape to close. The Guest sheet's Table picker seats a Guest
   without dragging.
-- Menu: Share plan, Open plan (keeps the Previous plan), Categories,
-  Restore previous plan, and when the plan was last shared.
+- Room features: Menu, "Add room feature" puts a Dance floor on the Floor
+  plan, behind the Tables. Drag it; tap it to rename it (Stage, Bar…),
+  resize it in grid cells, or delete it.
+- Menu: Share plan, Open plan (keeps the Previous plan), Add room feature,
+  Categories, Restore previous plan, and when the plan was last shared.
 - Live sync (first scope, #21; only on the Cloudflare address for now):
   Turn on sync gives a Sync link; Join sync on the other phone takes it. The
   plan is encrypted on the phone before it leaves, so the server can't read

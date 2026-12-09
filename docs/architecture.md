@@ -77,7 +77,9 @@ guest's table is worked out from that, so a guest can never be in two seats.
 
 ```
 Plan      { version: 2, updatedAt, lastExportedAt,
-            categories: [Category], guests: [Guest], tables: [Table] }
+            categories: [Category], guests: [Guest], tables: [Table],
+            roomFeatures: [RoomFeature] }
+RoomFeature { id, name, x, y, width, height }       x, y: its top left corner; all whole grid cells
 Category  { id, name, colour }                       colour: "#rrggbb"
 Guest     { id, name, rsvp: "invited"|"yes"|"no", categoryId | null }
 Table     { id, name, x, y, shape, turn, seats: [Seat] }
@@ -104,6 +106,11 @@ Rules the plan module enforces (and tests):
   with it, and main.js turns only the outline, so the labels stay upright.
   Seats are still hit by `elementFromPoint`, so dropping needs no maths. "Add table" puts a new
   table where no footprint touches it; dragging may overlap tables.
+- A room feature (dance floor, stage, bar…) holds no seats and is drawn
+  behind the tables. A new one is a 6 by 4 "Dance floor" at the left, below
+  every table and room feature; it moves like a table, snapping to whole
+  grid cells, and is 1 to 40 cells each way. "Add table" keeps clear of
+  room features as well as tables.
 - Tables sit on whole grid cells. A table has 1 to 20 seats; more seats are
   added at the end, and fewer removes empty seats from the end, refusing
   while a guest sits in one.
@@ -137,7 +144,8 @@ A **plan file** is `{ "format": "wedding-plan", "version": 2, "savedAt": …, "p
 Opening a file with a newer version, or that isn't a plan file, is refused
 with a message and changes nothing. `upgradePlan` brings an older plan up to
 date when it is opened, loaded from `wp.plan` or restored: a version 1 table
-becomes round and unturned, and nothing else changes. An app still on version 1 refuses a
+becomes round and unturned, a plan gets an empty list of room features,
+and nothing else changes. An app still on version 1 refuses a
 version 2 file and says to update the app.
 
 ## Outside services

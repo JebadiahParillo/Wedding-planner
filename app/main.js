@@ -7,6 +7,7 @@ import {
   addGuest, renameGuest, setCategory, setRsvp, deleteGuest, renameCategory, recolourCategory,
   deleteCategory, peopleList, guestTable, shownGuest, tableFlagged, backupChoices, setBackup,
   restorePrevious, pasteIntoCategory, upgradePlan, setShape, seatSpots, tableTop, tableSize, turnTable,
+  addRoomFeature, moveRoomFeature, editRoomFeature, deleteRoomFeature,
   SEAT_RADIUS,
 } from './plan.js';
 import { newSyncId, newSyncKey, syncLink, parseSyncLink, syncNow } from './sync.js';
@@ -71,15 +72,16 @@ function svg(tag, attrs = {}) {
   return el;
 }
 
-// The viewBox grows to fit every table and its seats, so all stay on screen.
+// The viewBox grows to fit every table with its seats and every room
+// feature, so all stay on screen.
 function fitFloor(floor) {
   const span = (TABLE_STEP * CELL) * (MIN_COLUMNS - 1) + 2 * PAD;
-  const edges = plan.tables.map((t) => {
+  const box = (x, y, width, height) => ({ left: x * CELL + PAD - EDGE, top: y * CELL + PAD - EDGE,
+    right: (x + width) * CELL + PAD + EDGE, bottom: (y + height) * CELL + PAD + EDGE });
+  const edges = [...plan.tables.map((t) => {
     const { width, height } = tableSize(t);
-    const [cx, cy] = [t.x * CELL + PAD, t.y * CELL + PAD];
-    const [w, h] = [(width / 2) * CELL + EDGE, (height / 2) * CELL + EDGE];
-    return { left: cx - w, right: cx + w, top: cy - h, bottom: cy + h };
-  });
+    return box(t.x - width / 2, t.y - height / 2, width, height);
+  }), ...plan.roomFeatures.map((f) => box(f.x, f.y, f.width, f.height))];
   const x0 = Math.min(0, ...edges.map((e) => e.left));
   const y0 = Math.min(0, ...edges.map((e) => e.top));
   const x1 = Math.max(span, ...edges.map((e) => e.right));
@@ -101,6 +103,16 @@ function render() {
   const floor = $('floor');
   floor.replaceChildren();
   fitFloor(floor);
+  for (const feature of plan.roomFeatures) { // drawn first, so behind the tables
+    const g = svg('g', { transform: `translate(${feature.x * CELL + PAD} ${feature.y * CELL + PAD})` });
+    g.dataset.featureId = feature.id;
+    g.setAttribute('tabindex', '0');
+    g.append(svg('rect', { width: feature.width * CELL, height: feature.height * CELL, rx: 0.4, class: 'feature' }));
+    const label = svg('text', { x: (feature.width * CELL) / 2, y: (feature.height * CELL) / 2 + 0.4 });
+    label.textContent = feature.name;
+    g.append(label);
+    floor.append(g);
+  }
   for (const table of plan.tables) {
     const { confirmed, invited, seats } = tableCounts(plan, table);
     const g = svg('g', { transform: `translate(${table.x * CELL + PAD} ${table.y * CELL + PAD})` });
@@ -271,6 +283,24 @@ function dragTable(event, tableEl) {
   });
 }
 
+// Drag a room feature the same way: it follows the finger, then snaps.
+function dragFeature(event, featureEl) {
+  const feature = plan.roomFeatures.find((f) => f.id === featureEl.dataset.featureId);
+  const scale = 1 / $('floor').getScreenCTM().a;
+  const base = [feature.x * CELL + PAD, feature.y * CELL + PAD];
+  track(event, {
+    onMove(e, dx, dy) {
+      featureEl.setAttribute('transform', `translate(${base[0] + dx * scale} ${base[1] + dy * scale})`);
+    },
+    onTap: () => openFeatureSheet(feature.id),
+    onDrop(e, dx, dy) {
+      if (!e) return render();
+      return attempt(() => moveRoomFeature(plan, feature.id, feature.x + (dx * scale) / CELL,
+        feature.y + (dy * scale) / CELL));
+    },
+  });
+}
+
 $('unseated').addEventListener('pointerdown', (event) => {
   const chip = event.target.closest('li[data-guest-id]');
   if (chip) dragGuest(event, chip.dataset.guestId, Boolean(guestTable(plan, chip.dataset.guestId)));
@@ -279,8 +309,10 @@ $('unseated').addEventListener('pointerdown', (event) => {
 $('floor').addEventListener('pointerdown', (event) => {
   const seatEl = event.target.closest('[data-seat-index]');
   const tableEl = event.target.closest('[data-table-id]');
+  const featureEl = event.target.closest('[data-feature-id]');
   if (seatEl?.dataset.guestId) dragGuest(event, seatEl.dataset.guestId, true);
   else if (tableEl) dragTable(event, tableEl);
+  else if (featureEl) dragFeature(event, featureEl);
 });
 
 // --- sheets and buttons --------------------------------------------------
@@ -357,6 +389,35 @@ $('table-turn').addEventListener('click', () => {
 $('table-delete').addEventListener('click', () => {
   $('table-sheet').hidden = true;
   attempt(() => deleteTable(plan, editingTable));
+});
+
+// --- Room feature sheet ----------------------------------------------------
+
+let editingFeature = null;
+
+function openFeatureSheet(featureId) {
+  const feature = plan.roomFeatures.find((f) => f.id === featureId);
+  editingFeature = featureId;
+  $('feature-name').value = feature.name;
+  $('feature-width').value = feature.width;
+  $('feature-height').value = feature.height;
+  $('feature-sheet').hidden = false;
+}
+
+$('feature-add').addEventListener('click', () => {
+  closeMenu();
+  change(addRoomFeature(plan));
+  openFeatureSheet(plan.roomFeatures.at(-1).id);
+});
+$('feature-sheet').addEventListener('submit', (event) => {
+  event.preventDefault();
+  $('feature-sheet').hidden = true;
+  attempt(() => editRoomFeature(plan, editingFeature, { name: $('feature-name').value,
+    width: Number($('feature-width').value), height: Number($('feature-height').value) }));
+});
+$('feature-delete').addEventListener('click', () => {
+  $('feature-sheet').hidden = true;
+  attempt(() => deleteRoomFeature(plan, editingFeature));
 });
 
 // --- Guest sheet -----------------------------------------------------------
@@ -558,6 +619,9 @@ document.addEventListener('keydown', (event) => {
   } else if (target.matches?.('g[data-table-id]')) {
     event.preventDefault();
     openTableSheet(target.dataset.tableId);
+  } else if (target.matches?.('g[data-feature-id]')) {
+    event.preventDefault();
+    openFeatureSheet(target.dataset.featureId);
   }
 });
 

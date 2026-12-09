@@ -9,6 +9,7 @@ export const RSVPS = ['invited', 'yes', 'no'];
 export const MAX_SEATS = 20;
 export const TABLE_STEP = 5; // grid cells between new tables
 export const SHAPES = ['round', 'long', 'square', 'head'];
+export const MAX_FEATURE_SIZE = 40; // grid cells, either way
 export const TURN_STEP = 45; // degrees; a table turns 0, 45, 90 or 135
 export const SEAT_RADIUS = 0.4; // grid cells
 const SEAT_GAP = 1; // grid cells between neighbouring seats' centres
@@ -26,7 +27,7 @@ function copy(plan) {
 
 export function emptyPlan() {
   return { version: PLAN_VERSION, updatedAt: null, lastExportedAt: null,
-    categories: [], guests: [], tables: [] };
+    categories: [], guests: [], tables: [], roomFeatures: [] };
 }
 
 export function addCategory(plan, { name, colour }) {
@@ -141,6 +142,7 @@ export function pasteIntoCategory(plan, text, categoryName, colours) {
 export function upgradePlan(plan) {
   const next = copy(plan);
   next.version = PLAN_VERSION;
+  next.roomFeatures ??= [];
   for (const t of next.tables) {
     t.shape ??= 'round';
     t.turn ??= 0;
@@ -272,19 +274,65 @@ export function tableSize(table) {
 }
 
 // Where "Add table" puts a new table: the first spot, in rows of four, that
-// no table's footprint touches.
+// no table's footprint and no room feature touches.
 export function nextTableSpot(plan) {
   const fresh = tableSize({ shape: 'round', seats: Array(DEFAULT_SEATS).fill(null) });
-  const near = (x, y) => plan.tables.some((t) => {
-    const size = tableSize(t);
-    return Math.abs(t.x - x) < (size.width + fresh.width) / 2
-      && Math.abs(t.y - y) < (size.height + fresh.height) / 2;
-  });
+  const touches = (x, y, box) => Math.abs(box.x - x) < (box.width + fresh.width) / 2
+    && Math.abs(box.y - y) < (box.height + fresh.height) / 2;
+  const boxes = [...plan.tables.map((t) => ({ x: t.x, y: t.y, ...tableSize(t) })),
+    ...(plan.roomFeatures ?? []).map((f) => ({ ...f, x: f.x + f.width / 2, y: f.y + f.height / 2 }))];
+  const near = (x, y) => boxes.some((box) => touches(x, y, box));
   for (let i = 0; ; i++) {
     const x = (i % TABLES_PER_ROW) * TABLE_STEP;
     const y = Math.floor(i / TABLES_PER_ROW) * TABLE_STEP;
     if (!near(x, y)) return { x, y };
   }
+}
+
+// A room feature (dance floor, stage, bar…) holds no seats. Its x, y is its
+// top left corner and its size is whole grid cells. A new one is a dance
+// floor at the left, below every table and room feature.
+export function addRoomFeature(plan) {
+  const next = copy(plan);
+  const bottoms = [...next.tables.map((t) => t.y + tableSize(t).height / 2),
+    ...next.roomFeatures.map((f) => f.y + f.height)];
+  const y = Math.max(0, Math.ceil(Math.max(0, ...bottoms)) + (bottoms.length ? 1 : 0));
+  next.roomFeatures.push({ id: newId(), name: 'Dance floor', x: 0, y, width: 6, height: 4 });
+  return next;
+}
+
+function findRoomFeature(plan, featureId) {
+  const feature = plan.roomFeatures.find((f) => f.id === featureId);
+  if (!feature) throw new Error('No such room feature');
+  return feature;
+}
+
+export function moveRoomFeature(plan, featureId, x, y) {
+  const next = copy(plan);
+  const feature = findRoomFeature(next, featureId);
+  feature.x = Math.max(0, Math.round(x));
+  feature.y = Math.max(0, Math.round(y));
+  return next;
+}
+
+export function editRoomFeature(plan, featureId, { name, width, height }) {
+  const ok = (n) => Number.isInteger(n) && n >= 1 && n <= MAX_FEATURE_SIZE;
+  if (!ok(width) || !ok(height)) {
+    throw new Error(`A room feature is 1 to ${MAX_FEATURE_SIZE} grid cells each way`);
+  }
+  const next = copy(plan);
+  const feature = findRoomFeature(next, featureId);
+  feature.name = needName(name, 'room feature');
+  feature.width = width;
+  feature.height = height;
+  return next;
+}
+
+export function deleteRoomFeature(plan, featureId) {
+  const next = copy(plan);
+  findRoomFeature(next, featureId);
+  next.roomFeatures = next.roomFeatures.filter((f) => f.id !== featureId);
+  return next;
 }
 
 // Dropping a guest on a table: first empty seat; they leave any other seat.

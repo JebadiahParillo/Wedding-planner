@@ -30,8 +30,12 @@ A **Guest** in no **Category**.
 ## Seating
 
 **Floor plan**:
-The picture of all **Tables** as they stand in the room.
+The picture of all **Tables** and **Room features** as they stand in the room.
 _Avoid_: map, layout, canvas
+
+**Room feature**:
+A named rectangle on the **Floor plan** that holds no **Seats**, such as the dance floor, stage or bar.
+_Avoid_: obstacle, zone, area
 
 **Table**:
 A table on the **Floor plan** with a name, a **Shape** and a fixed number of **Seats**.

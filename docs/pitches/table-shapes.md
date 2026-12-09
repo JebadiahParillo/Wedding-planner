@@ -65,7 +65,8 @@ A **Room feature** is a labelled shape on the **Floor plan** that holds no
 types. It is a rectangle with a name and a size in grid cells, drawn behind
 the tables, moved by drag like a table and edited in its own small sheet
 (name, width, height, delete). "Add" in the floor plan's toolbar offers Table
-or Room feature.
+or Room feature. (Built in #18 as "Add room feature" in the Menu instead, so
+the phone toolbar keeps three buttons; x, y is the top left corner.)
 
 ### Data
 

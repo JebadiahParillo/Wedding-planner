@@ -29,6 +29,7 @@
       <button type="button" id="share">Share plan</button>
       <label class="button" for="open-file">Open plan</label>
       <input type="file" id="open-file" accept=".json,application/json" hidden>
+      <button type="button" id="feature-add">Add room feature</button>
       <button type="button" id="categories-open">Categories</button>
       <button type="button" id="restore" hidden>Restore previous plan</button>
       <button type="button" id="sync-on">Turn on sync</button>
@@ -106,6 +107,24 @@
     <div class="actions">
       <button type="button" id="guest-delete" class="danger">Delete guest</button>
       <button type="button" id="guest-cancel">Cancel</button>
+      <button type="submit">Done</button>
+    </div>
+  </form>
+
+  <form id="feature-sheet" class="sheet" aria-labelledby="feature-title" hidden>
+    <h2 id="feature-title">Room feature</h2>
+    <label>Name <input id="feature-name" list="feature-names" autocomplete="off" required></label>
+    <datalist id="feature-names">
+      <option value="Dance floor"></option>
+      <option value="Stage"></option>
+      <option value="Bar"></option>
+      <option value="Buffet"></option>
+      <option value="Entrance"></option>
+    </datalist>
+    <label>Width <input id="feature-width" type="number" inputmode="numeric" min="1" max="40" required></label>
+    <label>Height <input id="feature-height" type="number" inputmode="numeric" min="1" max="40" required></label>
+    <div class="actions">
+      <button type="button" id="feature-delete" class="danger">Delete</button>
       <button type="submit">Done</button>
     </div>
   </form>

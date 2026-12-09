@@ -63,6 +63,18 @@ flowchart TD
   rules & del --> save[("Autosave to wp.plan")] --> draw["main.js draws each Table<br/>from plan.js: tableTop, seatSpots"] --> fit["Floor plan viewBox grows to fit<br/>every Table's footprint (tableSize)"]
 ```
 
+## Room features (#18)
+
+```mermaid
+flowchart TD
+  add([Menu: Add room feature]) --> addf["plan.js: addRoomFeature<br/>6x4 Dance floor at the left,<br/>below every Table and room feature"] --> sheet
+  tap([Tap a room feature]) --> sheet["Room feature sheet<br/>name, width, height"]
+  drag([Drag a room feature]) --> move["plan.js: moveRoomFeature<br/>snaps to whole grid cells"]
+  sheet -- Done --> editf["plan.js: editRoomFeature<br/>a name, 1 to 40 cells each way"]
+  sheet -- Delete --> del["plan.js: deleteRoomFeature"]
+  move & editf & del --> save[("Autosave to wp.plan")] --> draw["Drawn behind the Tables;<br/>viewBox fits it too"]
+```
+
 ## Guests, Categories and the People panel (#10)
 
 ```mermaid
