@@ -116,7 +116,7 @@ flowchart LR
   sheet -- Escape --> closed["Sheet and menu close"]
 ```
 
-## Live sync (#21)
+## Live sync (#21, #22, #23)
 
 Turn on sync on one phone, paste the **Sync link** into Join sync on the
 other. After that each phone syncs on every change, on open, on return to
@@ -136,11 +136,30 @@ flowchart TD
   round{"Changes to push?"} -- yes --> push["PUT /sync/id<br/>{ baseRev, encrypted plan }"]
   round -- no --> pull["GET /sync/id"] --> newer{"Newer revision?"}
   newer -- yes --> show
-  newer -- no --> done["Status: Synced at …"]
+  newer -- no --> done["Status: Synced 2 min ago"]
   push --> rev{"Durable Object:<br/>baseRev current?"}
   rev -- yes --> done
-  rev -- "no (409)" --> lost[("This phone's plan<br/>to wp.previous")] --> theirs["Show the other phone's plan<br/>and say so"]
-  push -. offline .-> wait["Status: Offline;<br/>retry on open or reconnect"]
+  rev -- "no (409): the other<br/>phone pushed first" --> merge["plan.js: mergePlans(base, mine, theirs)"]
+  merge --> prev2[("This phone's plan<br/>to wp.previous")] --> merged["Show the merged plan;<br/>name any clash"] --> dirty
+  push -. offline .-> wait["Status: Offline, 3 changes waiting;<br/>retry on open or reconnect"]
+  push -. "wrong write token (403)" .-> refused["Status: this phone's link<br/>doesn't match"]
+  newlink["Menu: New sync link"] --> del["DELETE /sync/old-id<br/>with the write token"] --> on
+  stop["Menu: Stop sync on this phone"] --> off[("wp.sync removed;<br/>plan stays")]
+  pull -. "404: link replaced" .-> replaced["Status: ask your partner<br/>for the new link"]
+```
+
+How `mergePlans` decides, per **Guest**, **Table**, **Seat** and **Category**,
+field by field (so a rename on one phone and an RSVP on the other both stay):
+
+```mermaid
+flowchart TD
+  f["One field of one Guest, Table,<br/>Seat or Category"] --> del{"Deleted on<br/>either phone?"}
+  del -- yes --> gone["Deleted (an edit on the<br/>other phone is a clash)"]
+  del -- no --> who{"Changed on which phone?"}
+  who -- "one" --> one["That phone's change"]
+  who -- "both, differently" --> both["The other phone's change,<br/>already synced; a clash"]
+  who -- "neither, or both the same" --> same["Unchanged"]
+  gone & one & both & same --> rules["Rules back in place: one Seat per Guest<br/>and per Backup guest (the synced one stays),<br/>nothing points at a deleted Guest or Category,<br/>a Table keeps every filled Seat"]
 ```
 
 ## Names, zoom and the Guest tip (#27)
