@@ -165,8 +165,8 @@ allows only its own origin, which now includes the sync endpoint.
 
 ## Bet
 
-- Decision: not bet yet; Jeb decides, including whether it goes before or
-  after [Table shapes](table-shapes.md).
+- Decision: bet by Jeb, 2026-12-09: live sync goes first, before
+  [Table shapes](table-shapes.md).
 - Budget: 5 scopes; sequence: spike and thin slice, merge, encryption and
   sync link, move the app, live updates.
 - Circuit breaker: done means the checks above; trips if a sixth scope is
@@ -174,8 +174,12 @@ allows only its own origin, which now includes the sync endpoint.
   (then reshape around pull-only sync), or the free plan isn't enough.
 - Spikes: home-screen app storage and pasted links; WebSocket in a
   home-screen app (scope 1).
-- Lead times: Jeb makes a free Cloudflare account and adds an API token as a
-  repo secret before scope 1 deploys. Builds after PR #13 merges.
+- Lead times: before scope 1 deploys, Jeb makes a free Cloudflare account
+  and adds two repository Actions secrets: `CLOUDFLARE_API_TOKEN` (an
+  account API token from the "Edit Cloudflare Workers" template, limited to
+  that one account) and `CLOUDFLARE_ACCOUNT_ID`. The deploy uses
+  `cloudflare/wrangler-action@v4` with them. Durable Objects need no
+  permission beyond that template; D1 isn't used. Builds after PR #13 merges.
 
 ## Sources (read 2026-12-09)
 
