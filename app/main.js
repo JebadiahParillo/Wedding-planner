@@ -161,23 +161,38 @@ $('filter-category').addEventListener('change', (e) => { filter.categoryId = e.t
 
 // --- drag (Pointer Events, see ADR 0003) ----------------------------------
 
+// While a drag is under way, iOS must not also scroll or zoom the page.
+let dragging = false;
+document.addEventListener('touchmove', (e) => { if (dragging) e.preventDefault(); }, { passive: false });
+
 // Follows one finger from press to lift. A press that barely moves is a tap.
-function track(event, { onMove, onDrop, onTap }) {
+// Name chips allow vertical panning (touch-action: pan-y), so moving a finger
+// up or down the People panel scrolls it and the browser cancels the drag;
+// moving sideways pulls the name out towards the floor plan.
+function track(event, { onMove, onDrop, onTap, sideways = false }) {
   const el = event.currentTarget;
   const x0 = event.clientX;
   const y0 = event.clientY;
   let moved = false;
-  event.preventDefault();
+  if (event.pointerType === 'mouse') event.preventDefault(); // no text selection
   el.setPointerCapture(event.pointerId);
   const move = (e) => {
     if (!moved && Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return;
+    if (!moved && sideways && e.pointerType !== 'mouse'
+      && Math.abs(e.clientY - y0) > Math.abs(e.clientX - x0)) return stop(); // a scroll
     moved = true;
+    dragging = true;
     onMove(e, e.clientX - x0, e.clientY - y0);
   };
-  const end = (e) => {
+  const stop = () => {
+    dragging = false;
     el.removeEventListener('pointermove', move);
     el.removeEventListener('pointerup', end);
     el.removeEventListener('pointercancel', end);
+    if (el.hasPointerCapture(event.pointerId)) el.releasePointerCapture(event.pointerId);
+  };
+  const end = (e) => {
+    stop();
     if (e.type !== 'pointerup') return onDrop(null);
     if (!moved) return onTap?.();
     return onDrop(e, e.clientX - x0, e.clientY - y0);
@@ -200,6 +215,7 @@ function attempt(fn) {
 function dragGuest(event, guestId, fromSeat) {
   let ghost = null;
   track(event, {
+    sideways: event.currentTarget.id === 'unseated',
     onTap: () => openGuestSheet(guestId),
     onMove(e) {
       if (!ghost) {
@@ -274,6 +290,8 @@ $('paste-sheet').addEventListener('submit', (event) => {
 $('add-table').addEventListener('click', () => {
   change(addTable(plan, { name: `Table ${plan.tables.length + 1}`, ...nextTableSpot(plan) }));
   openTableSheet(plan.tables.at(-1).id);
+  $('table-name').focus();
+  $('table-name').select();
 });
 
 // --- Edit table sheet ------------------------------------------------------
