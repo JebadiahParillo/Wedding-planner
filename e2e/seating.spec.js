@@ -40,3 +40,29 @@ test('drag a table to a new place on the floor plan; it stays there', async ({ p
   const reloaded = await tables(page).nth(0).locator('circle.table').boundingBox();
   expect(Math.abs(reloaded.y - after.y)).toBeLessThan(2);
 });
+
+test('two seated guests swap when one is dropped on the other', async ({ page }) => {
+  await dragTo(page, panel(page).getByText('Ann'), seat(page, 0, 0));
+  await dragTo(page, panel(page).getByText('Bob'), seat(page, 1, 2));
+  await dragTo(page, seat(page, 0, 0), seat(page, 1, 2));
+  await expectSeat(page, 1, 2, 'Ann');
+  await expectSeat(page, 0, 0, 'Bob');
+});
+
+test('a seated guest dragged from the "All" list off the tables is unseated', async ({ page }) => {
+  await dragTo(page, panel(page).getByText('Ann'), seat(page, 0, 0));
+  await panel(page).getByLabel('Show').selectOption({ label: 'All' });
+  await dragTo(page, panel(page).getByRole('listitem').filter({ hasText: 'Ann' }),
+    await page.locator('#floor').boundingBox(), { x: 0, y: 250 });
+  await expectSeat(page, 0, 0, '');
+});
+
+test('a drop on a full table says so and changes nothing', async ({ page }) => {
+  await tables(page).nth(0).locator('circle.table').click();
+  await page.getByLabel('Seats', { exact: true }).fill('1');
+  await page.getByRole('button', { name: 'Done' }).click();
+  await dragTo(page, panel(page).getByText('Ann'), tables(page).nth(0).locator('circle.table'));
+  await dragTo(page, panel(page).getByText('Bob'), tables(page).nth(0).locator('circle.table'));
+  await expect(page.getByRole('alert')).toContainText('Table 1 is full');
+  await expect(panel(page).getByRole('listitem')).toHaveText(['Bob', 'Cat']);
+});

@@ -75,13 +75,22 @@ Rules the plan module enforces (and tests):
 
 - IDs are random strings, so two guests can share a name.
 - Seating a guest takes them out of any other seat. Dropping on a table takes
-  its first empty seat; a full table refuses.
+  its first empty seat; a full table refuses. Dropping on a taken seat swaps
+  the two guests if the dragged one came from a seat, otherwise the seat's
+  guest goes back to unseated.
+- Tables sit on whole grid cells. A table has 1 to 20 seats; more seats are
+  added at the end, and fewer removes empty seats from the end, refusing
+  while a guest sits in one.
 - Deleting a guest empties their seat and clears them as anyone's backup.
   Deleting a table unseats its guests. Deleting a category leaves its guests
   uncategorised.
 - A seat whose guest has said **no** shows its backup guest instead and
   flags the table. A backup guest stands in only while unseated and not a
-  "no" themselves, so nobody shows in two places.
+  "no" themselves, and is the backup for one seat at most, so nobody shows
+  in two places. A guest is never their own seat's backup: seating a
+  backup guest in that seat clears the backup.
+- "Restore previous plan" swaps the plan and the previous plan, so a second
+  restore undoes the first.
 - Counts per table: **confirmed** = seats whose shown guest said yes;
   **invited** = seats with a shown guest, whatever their RSVP; both "out
   of" the seat count. The guest list is a working list: everyone on it counts

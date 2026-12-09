@@ -116,6 +116,20 @@ export function deleteCategory(plan, categoryId) {
   return next;
 }
 
+// "Paste list" into a category named by the couple: an existing one with
+// that name, a new one (with the next colour) if there is none, or none if blank.
+export function pasteIntoCategory(plan, text, categoryName, colours) {
+  const name = categoryName.trim();
+  if (!name) return pasteGuests(plan, text, null);
+  let next = plan;
+  let category = next.categories.find((c) => c.name === name);
+  if (!category) {
+    next = addCategory(next, { name, colour: colours[next.categories.length % colours.length] });
+    category = next.categories.at(-1);
+  }
+  return pasteGuests(next, text, category.id);
+}
+
 export function addTable(plan, { name, x, y, seats = DEFAULT_SEATS }) {
   const next = copy(plan);
   next.tables.push({ id: newId(), name, x, y,
@@ -188,6 +202,7 @@ export function seatGuest(plan, guestId, tableId) {
     for (const s of t.seats) if (s.guestId === guestId) s.guestId = null;
   }
   seat.guestId = guestId;
+  if (seat.backupId === guestId) seat.backupId = null;
   return next;
 }
 
@@ -212,6 +227,7 @@ export function seatAt(plan, guestId, tableId, seatIndex) {
   const from = findSeat(next, guestId);
   if (from) from.table.seats[from.index].guestId = seat.guestId;
   seat.guestId = guestId;
+  if (seat.backupId === guestId) seat.backupId = null;
   return next;
 }
 
@@ -266,6 +282,10 @@ export function setBackup(plan, tableId, seatIndex, backupId) {
   if (backupId !== null && backupId === seat.guestId) {
     throw new Error('A guest cannot be the backup for their own seat');
   }
+  const elsewhere = next.tables.some((t) => t.seats.some((s) => s !== seat && s.backupId === backupId));
+  if (backupId !== null && elsewhere) {
+    throw new Error(`${findGuest(next, backupId).name} is already the backup for another seat`);
+  }
   seat.backupId = backupId;
   return next;
 }
@@ -286,9 +306,13 @@ export function tableFlagged(plan, table) {
   return table.seats.some((s) => plan.guests.find((g) => g.id === s.guestId)?.rsvp === 'no');
 }
 
-// Who can be picked as a backup guest: unseated and not a no.
-export function backupChoices(plan) {
-  return unseatedGuests(plan).filter((g) => g.rsvp !== 'no');
+// Who can be picked as a seat's backup guest: its current one, plus anyone
+// unseated who hasn't said no and backs up no other seat.
+export function backupChoices(plan, tableId, seatIndex) {
+  const seat = findTable(plan, tableId).seats[seatIndex];
+  const taken = new Set(plan.tables.flatMap((t) => t.seats.map((s) => s.backupId)));
+  return plan.guests.filter((g) => g.id === seat.backupId
+    || (unseatedGuests(plan).includes(g) && g.rsvp !== 'no' && !taken.has(g.id)));
 }
 
 // Confirmed = seats showing a guest who said yes; invited = seats showing anyone.

@@ -1,12 +1,12 @@
 // The app page: draws the plan, handles drag and sheets, autosaves.
 // It holds no rules of its own; it asks plan.js.
 import {
-  emptyPlan, addCategory, pasteGuests, addTable, seatGuest, tableCounts,
+  emptyPlan, addCategory, addTable, seatGuest, tableCounts,
   unseatedGuests, toPlanFile, fromPlanFile, seatAt, unseatGuest, moveTable, guestColour,
   renameTable, setSeatCount, deleteTable, nextTableSpot, TABLE_STEP,
   addGuest, renameGuest, setCategory, setRsvp, deleteGuest, renameCategory, recolourCategory,
   deleteCategory, peopleList, guestTable, shownGuest, tableFlagged, backupChoices, setBackup,
-  restorePrevious,
+  restorePrevious, pasteIntoCategory,
 } from './plan.js';
 
 const PLAN_KEY = 'wp.plan';
@@ -236,7 +236,7 @@ function dragTable(event, tableEl) {
 
 $('unseated').addEventListener('pointerdown', (event) => {
   const chip = event.target.closest('li[data-guest-id]');
-  if (chip) dragGuest(event, chip.dataset.guestId, false);
+  if (chip) dragGuest(event, chip.dataset.guestId, Boolean(guestTable(plan, chip.dataset.guestId)));
 });
 
 $('floor').addEventListener('pointerdown', (event) => {
@@ -252,14 +252,7 @@ $('paste-open').addEventListener('click', () => { $('paste-sheet').hidden = fals
 $('paste-cancel').addEventListener('click', () => { $('paste-sheet').hidden = true; });
 $('paste-sheet').addEventListener('submit', (event) => {
   event.preventDefault();
-  let next = plan;
-  const name = $('paste-category').value.trim();
-  let category = next.categories.find((c) => c.name === name);
-  if (name && !category) {
-    next = addCategory(next, { name, colour: COLOURS[next.categories.length % COLOURS.length] });
-    category = next.categories.at(-1);
-  }
-  change(pasteGuests(next, $('paste-names').value, category ? category.id : null));
+  change(pasteIntoCategory(plan, $('paste-names').value, $('paste-category').value, COLOURS));
   event.target.reset();
   $('paste-sheet').hidden = true;
 });
@@ -278,6 +271,13 @@ function openTableSheet(tableId) {
   editingTable = tableId;
   $('table-name').value = table.name;
   $('table-seats').value = table.seats.length;
+  renderSeatList(tableId);
+  $('table-sheet').hidden = false;
+}
+
+// Who sits where, with a Backup guest picker per seat.
+function renderSeatList(tableId) {
+  const table = plan.tables.find((t) => t.id === tableId);
   const list = $('table-seat-list');
   list.replaceChildren();
   table.seats.forEach((seat, i) => {
@@ -288,18 +288,17 @@ function openTableSheet(tableId) {
     who.textContent = `Seat ${i + 1}: ${name || 'empty'}${rsvp === 'no' ? ' (said no)' : ''}`;
     const backup = document.createElement('select');
     backup.setAttribute('aria-label', `Backup for seat ${i + 1}`);
-    const choices = backupChoices(plan);
-    const current = plan.guests.find((g) => g.id === seat.backupId);
-    if (current && !choices.includes(current)) choices.unshift(current);
     backup.replaceChildren(option('', 'No backup'),
-      ...choices.filter((g) => g.id !== seat.guestId).map((g) => option(g.id, g.name)));
+      ...backupChoices(plan, tableId, i).map((g) => option(g.id, g.name)));
     backup.value = seat.backupId ?? '';
     backup.disabled = !name;
-    backup.addEventListener('change', () => attempt(() => setBackup(plan, tableId, i, backup.value || null)));
+    backup.addEventListener('change', () => {
+      attempt(() => setBackup(plan, tableId, i, backup.value || null));
+      renderSeatList(tableId); // other seats' choices change too
+    });
     li.append(who, backup);
     list.append(li);
   });
-  $('table-sheet').hidden = false;
 }
 
 $('table-sheet').addEventListener('submit', (event) => {

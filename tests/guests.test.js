@@ -83,3 +83,16 @@ test('guestTable names the table a guest sits at, or null', () => {
   assert.equal(guestTable(plan, ann).id, a);
   assert.equal(guestTable(plan, bob), null);
 });
+
+test('pasteIntoCategory uses a category by name, or adds it with the next colour', async () => {
+  const { pasteIntoCategory } = await import('../app/plan.js');
+  const colours = ['#111111', '#222222', '#333333'];
+  let plan = pasteIntoCategory(emptyPlan(), 'Ann', ' Work ', colours);
+  plan = pasteIntoCategory(plan, 'Bob', 'Work', colours);
+  plan = pasteIntoCategory(plan, 'Cat', 'Friends', colours);
+  plan = pasteIntoCategory(plan, 'Dan', '', colours);
+  assert.deepEqual(plan.categories.map((c) => [c.name, c.colour]),
+    [['Work', '#111111'], ['Friends', '#222222']]);
+  assert.deepEqual(plan.guests.map((g) => g.categoryId),
+    [plan.categories[0].id, plan.categories[0].id, plan.categories[1].id, null]);
+});

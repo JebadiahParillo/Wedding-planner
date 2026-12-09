@@ -48,3 +48,18 @@ test('20 tables all fit on the floor plan', async ({ page }) => {
     expect(box.y + box.height).toBeLessThanOrEqual(floor.y + floor.height + 1);
   }
 });
+
+test('20 tables all fit on the floor plan held sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 664, height: 390 });
+  await page.goto('./');
+  for (let i = 0; i < 20; i++) {
+    await page.getByRole('button', { name: 'Add table' }).click();
+    await page.getByRole('button', { name: 'Done' }).click();
+  }
+  const floor = await page.locator('#floor').boundingBox();
+  for (let i = 0; i < 20; i++) {
+    const box = await tables(page).nth(i).boundingBox();
+    expect(box.y + box.height).toBeLessThanOrEqual(floor.y + floor.height + 1);
+    expect(box.x + box.width).toBeLessThanOrEqual(floor.x + floor.width + 1);
+  }
+});

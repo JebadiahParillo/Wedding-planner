@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  emptyPlan, pasteGuests, addTable, seatAt, setRsvp, setBackup, shownGuest, tableFlagged,
+  emptyPlan, pasteGuests, addTable, seatAt, seatGuest, setRsvp, setBackup, shownGuest, tableFlagged,
   tableCounts, backupChoices,
 } from '../app/plan.js';
 
@@ -64,8 +64,37 @@ test('setBackup can clear a backup, and refuses the seat\'s own guest', () => {
   assert.equal(plan.tables[0].seats[0].backupId, null);
 });
 
-test('backupChoices are the unseated guests who have not said no', () => {
-  let { plan, dan } = setup();
+test('backupChoices are the unseated guests who have not said no and back up no other seat', () => {
+  let { plan, dan, a } = setup();
+  assert.deepEqual(backupChoices(plan, a, 1).map((g) => g.name), ['Dan']);
   plan = setRsvp(plan, dan, 'no');
-  assert.deepEqual(backupChoices(plan).map((g) => g.name), ['Bob']);
+  assert.deepEqual(backupChoices(plan, a, 1).map((g) => g.name), []);
+});
+
+test('a guest is the backup guest for one seat at most', () => {
+  const { plan, bob, a } = setup();
+  assert.throws(() => setBackup(plan, a, 1, bob), /already the backup/);
+  assert.deepEqual(backupChoices(plan, a, 1).map((g) => g.name), ['Dan']);
+});
+
+test('backupChoices for a seat keep its own backup guest, even after a no', () => {
+  let { plan, bob, a } = setup();
+  plan = setRsvp(plan, bob, 'no');
+  assert.deepEqual(backupChoices(plan, a, 0).map((g) => g.name), ['Bob', 'Dan']);
+});
+
+test('seating a seat\'s backup guest in that seat clears the backup', () => {
+  let { plan, bob, a } = setup();
+  plan = seatAt(plan, bob, a, 0);
+  assert.deepEqual(plan.tables[0].seats[0], { guestId: bob, backupId: null });
+});
+
+test('dropping a backup guest on the table clears the backup on the seat they take', () => {
+  let plan = pasteGuests(emptyPlan(), 'Ann\nBob', null);
+  plan = addTable(plan, { name: 'A', x: 0, y: 0 });
+  const [, bob] = plan.guests.map((g) => g.id);
+  const a = plan.tables[0].id;
+  plan = setBackup(plan, a, 0, bob);
+  plan = seatGuest(plan, bob, a);
+  assert.deepEqual(plan.tables[0].seats[0], { guestId: bob, backupId: null });
 });
