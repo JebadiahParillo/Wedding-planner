@@ -91,3 +91,14 @@ flowchart TD
   g & bk & dn --> counts["plan.js: tableCounts on shown Guests<br/>confirmed = yes, invited = anyone shown"]
   q -- yes --> flag["plan.js: tableFlagged<br/>Table drawn with a red ring"]
 ```
+
+## Menu: keeping the Plan safe (#12)
+
+```mermaid
+flowchart TD
+  menu([Menu]) --> last["'Last shared today' / date /<br/>'Never shared. Share the plan to keep a copy.'"]
+  menu --> share["Share plan"] --> stamp[("lastExportedAt saved")]
+  menu --> open["Open plan"] --> keep[("Current plan to wp.previous")] --> replaced["Opened plan in wp.plan"]
+  menu --> restore{"Restore previous plan<br/>(shown only when wp.previous exists)"}
+  restore --> swap["plan.js: restorePrevious<br/>swaps wp.plan and wp.previous,<br/>so a second restore undoes it"]
+```

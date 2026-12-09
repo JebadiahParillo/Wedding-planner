@@ -6,6 +6,7 @@ import {
   renameTable, setSeatCount, deleteTable, nextTableSpot, TABLE_STEP,
   addGuest, renameGuest, setCategory, setRsvp, deleteGuest, renameCategory, recolourCategory,
   deleteCategory, peopleList, guestTable, shownGuest, tableFlagged, backupChoices, setBackup,
+  restorePrevious,
 } from './plan.js';
 
 const PLAN_KEY = 'wp.plan';
@@ -414,8 +415,17 @@ function closeMenu() {
   $('menu').hidden = true;
   $('menu-open').setAttribute('aria-expanded', 'false');
 }
+function lastShared() {
+  if (!plan.lastExportedAt) return 'Never shared. Share the plan to keep a copy.';
+  const when = new Date(plan.lastExportedAt);
+  if (when.toDateString() === new Date().toDateString()) return 'Last shared today';
+  return `Last shared ${when.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
+}
+
 $('menu-open').addEventListener('click', () => {
   const open = $('menu').hidden;
+  $('last-shared').textContent = lastShared();
+  $('restore').hidden = !localStorage.getItem(PREVIOUS_KEY);
   $('menu').hidden = !open;
   $('menu-open').setAttribute('aria-expanded', String(open));
 });
@@ -460,6 +470,14 @@ $('open-file').addEventListener('change', async (event) => {
   } catch (err) {
     say(err.message);
   }
+});
+$('restore').addEventListener('click', () => {
+  closeMenu();
+  attempt(() => {
+    const swapped = restorePrevious(plan, JSON.parse(localStorage.getItem(PREVIOUS_KEY)));
+    localStorage.setItem(PREVIOUS_KEY, JSON.stringify(swapped.previous));
+    return swapped.plan;
+  });
 });
 $('replace-cancel').addEventListener('click', () => {
   pendingFile = null;

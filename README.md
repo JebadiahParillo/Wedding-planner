@@ -12,11 +12,28 @@ sharing a plan file.
 
 ## Status
 
-Phase 4 of ai-workflow's
+Phase 5 of ai-workflow's
 [new-application track](https://github.com/JebadiahParillo/ai-workflow/blob/main/skills/start/tracks/new-app.md):
-the walking skeleton. You can paste guests into a category, add tables,
-drag a guest onto a table, share the plan file and open it again, offline.
-The MVP scopes come next (`/new-app mvp`).
+the MVP, spec [#7](https://github.com/JebadiahParillo/Wedding-planner/issues/7)
+with scopes #8 to #12. What works:
+
+- Guests: paste a list into a Category, add one with "+ Guest", tap a name
+  to change its name, Category or RSVP (invited, yes, no), or delete it.
+- People panel: Unseated, All or No RSVP yet, a Category filter, a count,
+  and the People button hides it so the Floor plan gets the screen.
+- Tables: "Add table" opens Edit table (name, Seats, who sits where, a
+  Backup guest per Seat, delete). Drag a Table to move it; it snaps to a grid.
+  20 Tables fit on a phone screen.
+- Seating by drag: onto a Seat, onto a Table (first empty Seat), between
+  Tables (onto a taken Seat swaps), or off every Table to unseat.
+- A Seat whose Guest said no shows its Backup guest, and the Table gets a
+  red ring. Each Table shows "confirmed/seats · invited/seats".
+- Menu: Share plan, Open plan (keeps the Previous plan), Categories,
+  Restore previous plan, and when the plan was last shared.
+
+Still to check on the iPhone (see the pitch's spikes): drag feel, 20 Tables
+legible, `.json` in the share sheet, the Files picker, the home-screen app
+offline.
 
 ## Run it locally
 

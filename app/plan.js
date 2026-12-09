@@ -319,3 +319,10 @@ export function fromPlanFile(text) {
   }
   return file.plan;
 }
+
+// "Restore previous plan": the previous plan comes back, and the plan it
+// replaces is kept as the previous one, so a second restore undoes the first.
+export function restorePrevious(plan, previous) {
+  if (!previous) throw new Error('No previous plan to restore');
+  return { plan: copy(previous), previous: copy(plan) };
+}

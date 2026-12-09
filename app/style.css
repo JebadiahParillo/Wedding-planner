@@ -66,3 +66,4 @@ button.danger { border-color: #b03a2e; color: #b03a2e; margin-right: auto; }
 #floor .seat.backup { stroke: #222; stroke-width: .25; stroke-dasharray: .4 .25; }
 #floor .seat.declined { stroke: #b03a2e; stroke-width: .35; fill-opacity: .35; }
 .seat-list select { font: inherit; font-size: 14px; max-width: 45%; }
+#last-shared { margin: 0; font-size: .8rem; color: #666; }
