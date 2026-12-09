@@ -7,7 +7,8 @@ summary: Should the Wedding Planner leave GitHub Pages for a host with a backend
   makes sense to host it somewhere")
 - Researched: 2026-12-09 by Claude. Prices and limits change; recheck the
   sources before acting.
-- Status: recommendation, not decided. If Jeb decides to move, the decision
+- Status: Jeb chose to shape live sync now (2026-12-09): see
+  [docs/pitches/live-sync.md](../pitches/live-sync.md). If Jeb decides to move, the decision
   becomes an ADR that replaces part of [ADR 0001](../adr/0001-no-build-web-app-on-github-pages.md).
 
 ## The question behind the question
