@@ -1,7 +1,7 @@
 # Small feature
 
-About the size of a bug fix: one area of the code, done in a day or less,
-existing behaviour unchanged. One session, one branch, one PR.
+About the size of a bug fix: one area of the code, existing behaviour
+unchanged. One session, one branch, one PR. No shaping.
 
 **Model:** Sonnet at medium effort (Opus if the code is unfamiliar).
 **Tokens:** one session, no subagents, no Shape Up paperwork.
@@ -28,4 +28,4 @@ existing behaviour unchanged. One session, one branch, one PR.
 
 **Escalate** to [big-feature.md](big-feature.md) if, at step 4, the change
 touches more than one area, changes how something existing works, or is
-still uphill after a day.
+still uphill after two sessions.

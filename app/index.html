@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' data: blob:; script-src 'self'; style-src 'self'; connect-src 'self'; manifest-src 'self'">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Seating">
+  <meta name="theme-color" content="#7a4b5e">
+  <title>Seating plan</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="main.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Seating plan</h1>
+    <nav>
+      <button type="button" id="paste-open">Paste list</button>
+      <button type="button" id="add-table">Add table</button>
+      <button type="button" id="share">Share plan</button>
+      <label class="button" for="open-file">Open plan</label>
+      <input type="file" id="open-file" accept=".json,application/json" hidden>
+    </nav>
+  </header>
+
+  <p id="message" role="alert" hidden></p>
+
+  <main>
+    <svg id="floor" aria-label="Floor plan" viewBox="0 0 40 60"></svg>
+    <section id="people" aria-labelledby="people-title">
+      <h2 id="people-title">Unseated guests</h2>
+      <ul id="unseated"></ul>
+    </section>
+  </main>
+
+  <form id="paste-sheet" class="sheet" hidden>
+    <h2>Paste list</h2>
+    <label>Names, one per line <textarea id="paste-names" rows="8"></textarea></label>
+    <label>Category <input id="paste-category" autocomplete="off"></label>
+    <div class="actions">
+      <button type="button" id="paste-cancel">Cancel</button>
+      <button type="submit">Add guests</button>
+    </div>
+  </form>
+
+  <div id="replace-sheet" class="sheet" hidden>
+    <h2>Replace your plan?</h2>
+    <p>The plan on this phone is kept as the previous plan.</p>
+    <div class="actions">
+      <button type="button" id="replace-cancel">Cancel</button>
+      <button type="button" id="replace-ok">Replace my plan</button>
+    </div>
+  </div>
+</body>
+</html>

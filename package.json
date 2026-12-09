@@ -1,0 +1,18 @@
+{
+  "name": "wedding-planner",
+  "private": true,
+  "type": "module",
+  "description": "A phone app for laying out wedding seating: drag tables around a floor plan, add guests by name, and place people at tables.",
+  "scripts": {
+    "test": "node --test 'tests/*.test.js'",
+    "e2e": "playwright test",
+    "serve": "python3 -m http.server 4173 -d app"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JebadiahParillo/Wedding-planner.git"
+  }
+}

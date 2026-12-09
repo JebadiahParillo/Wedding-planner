@@ -1,9 +1,9 @@
 # Vendored skills
 
-Copied by ai-workflow's `vendor-skills` on 2026-12-08. Don't edit these
+Copied by ai-workflow's `vendor-skills` on 2026-12-09. Don't edit these
 folders; re-run the script to update them. Other skills here are yours.
 
-From ai-workflow v4.1.0 (https://github.com/JebadiahParillo/ai-workflow), MIT:
+From ai-workflow v4.2.0 (https://github.com/JebadiahParillo/ai-workflow), MIT:
 - `bug-hunt`
 - `harden`
 - `hardware`
@@ -19,7 +19,7 @@ From ai-workflow v4.1.0 (https://github.com/JebadiahParillo/ai-workflow), MIT:
 - `workflow-audit`
 - `workflow-update`
 
-From Matt Pocock's skills, commit 9169c92 (https://github.com/mattpocock/skills), MIT, (c) Matt Pocock.
+From Matt Pocock's skills, commit 1fffdf0 (https://github.com/mattpocock/skills), MIT, (c) Matt Pocock.
 Licence: LICENSE-mattpocock-skills.
 - `tdd`
 - `to-spec`

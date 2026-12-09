@@ -15,8 +15,9 @@ whole modules; at most one subagent, for a noisy log or test sweep.
 2. **Triage** and tell the user which, and why:
    - **Now:** data loss, safety, a broken release, someone blocked.
    - **Normal:** a real bug; carry on.
-   - **Too big:** the fix is unclear or more than a couple of days. Use it as
-     the problem story for `/shape`.
+   - **Too big:** the fix is unclear, or needs more than one PR or area. Use
+     it as the problem story for the big-feature track (which shapes it
+     only if `/shape`'s rule says so).
    - **Needs info:** list exactly what's missing and draft the question.
 3. **Reproduce** before touching code: a failing test at the highest seam
    that shows the reported behaviour. Can't write one yet? Get a reliable
