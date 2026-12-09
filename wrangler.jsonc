@@ -1,0 +1,17 @@
+// Cloudflare Worker for live sync (ADR 0004). Serves app/ as static files and
+// sends /sync/* to the Worker, which keeps one Durable Object per Plan.
+// Deployed by .github/workflows/worker.yml with cloudflare/wrangler-action.
+{
+  "name": "wedding-planner",
+  "main": "server/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./app",
+    "binding": "ASSETS",
+    "run_worker_first": ["/sync/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "PLANS", "class_name": "PlanStore" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PlanStore"] }]
+}

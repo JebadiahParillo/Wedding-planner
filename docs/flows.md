@@ -113,3 +113,30 @@ flowchart LR
   sheet -- "Guest sheet: Table picker" --> seat["plan.js: seatGuest / unseatGuest"]
   sheet -- Escape --> closed["Sheet and menu close"]
 ```
+
+## Live sync (#21)
+
+Turn on sync on one phone, paste the **Sync link** into Join sync on the
+other. After that each phone syncs on every change, on open, on return to
+the app and when it comes back online. See [ADR 0004](adr/0004-live-sync-through-a-durable-object-per-plan.md).
+
+```mermaid
+flowchart TD
+  on["Menu: Turn on sync"] --> mk["sync.js: new id + key"] --> sheet["Sync link sheet<br/>Share link / Copy"]
+  mk --> round
+  join["Menu: Join sync<br/>paste the link"] --> parse{"sync.js: parseSyncLink<br/>a sync link?"}
+  parse -- no --> refuse["Message; nothing changes"]
+  parse -- yes --> pull1["GET /sync/id, decrypt"] --> ok{"plan found and<br/>key opens it?"}
+  ok -- no --> refuse
+  ok -- yes --> prev1[("This phone's plan<br/>to wp.previous")] --> show["Show the shared plan"]
+  change["Any change"] --> dirty[("wp.sync dirty")] --> round
+  open["Open, return to the app,<br/>back online"] --> round
+  round{"Changes to push?"} -- yes --> push["PUT /sync/id<br/>{ baseRev, encrypted plan }"]
+  round -- no --> pull["GET /sync/id"] --> newer{"Newer revision?"}
+  newer -- yes --> show
+  newer -- no --> done["Status: Synced at …"]
+  push --> rev{"Durable Object:<br/>baseRev current?"}
+  rev -- yes --> done
+  rev -- "no (409)" --> lost[("This phone's plan<br/>to wp.previous")] --> theirs["Show the other phone's plan<br/>and say so"]
+  push -. offline .-> wait["Status: Offline;<br/>retry on open or reconnect"]
+```
