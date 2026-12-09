@@ -55,7 +55,7 @@ framework, no runtime dependencies. See [ADR 0001](adr/0001-no-build-web-app-on-
 | Offline | Hand-written service worker, precache the app files, cache-first, cache name carries the version | ~40 lines; nothing to configure | Workbox (a build tool and a dependency) |
 | Logic tests | `node --test` (built into Node 22) on `plan.js` | No dependency; stable since Node 20 | Vitest or Jest (dependencies for what Node already does) |
 | End-to-end tests | Playwright, WebKit engine, `devices['iPhone 13']` (touch on) | Closest engine to iPhone Safari that runs in CI; the one dev dependency | No e2e (drag and offline would only be tested by hand) |
-| Host | GitHub Pages, deployed by GitHub Actions from `app/` on `main` | Free, HTTPS, already in the brief. Needs the repo public on the free plan (Jeb to decide) | Cloudflare Pages or Netlify (another account) |
+| Host | GitHub Pages, deployed by GitHub Actions from `app/` on `main` | Free, HTTPS, already in the brief. Needs the repo public on the free plan (Jeb chose public, 2026-12-09) | Cloudflare Pages or Netlify (another account) |
 
 ## Data
 
@@ -170,7 +170,7 @@ No APIs, keys or accounts. The design leans on the platform and the host.
 
 | Fact | Source | Result |
 | ---- | ---- | ------ |
-| Pages on the free plan needs a public repo; private needs Pro or higher | [GitHub plans](https://docs.github.com/en/get-started/learning-about-github/githubs-plans) | Confirmed. The repo is private today: Jeb to decide (see the PR) |
+| Pages on the free plan needs a public repo; private needs Pro or higher | [GitHub plans](https://docs.github.com/en/get-started/learning-about-github/githubs-plans) | Confirmed. Jeb decided 2026-12-09 to make the repo public |
 | Pages limits: 1 GB site, 100 GB/month soft, 10 builds/hour | [Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) | Confirmed; far above need |
 | `github.io` sites are served over HTTPS | [Securing Pages with HTTPS](https://docs.github.com/en/pages/getting-started-with-github-pages/securing-your-github-pages-site-with-https) | Confirmed (service workers need it) |
 | Pointer Events in iOS Safari | [caniuse: pointer](https://caniuse.com/pointer) | Confirmed from 13.2 |

@@ -18,7 +18,7 @@ and Safari runs the files as written.
 
 ## Consequences
 
-- GitHub Pages on the free plan needs the repo public. The code and URL are
+- GitHub Pages on the free plan needs the repo public; Jeb chose that on 2026-12-09. The code and URL are
   public; guest data never is (it lives only on the phones).
 - If the app outgrows vanilla modules, adding a build step later is cheap;
   the plan module stays the same.
