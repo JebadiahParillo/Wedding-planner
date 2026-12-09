@@ -4,7 +4,7 @@ summary: Pitch for the Wedding Planner MVP, guest list plus table seating on one
 # Pitch: Seating plan MVP
 
 - Appetite: small batch, 2 weeks (the brief allows 2–4; this is the fixed limit, not an estimate). Jeb agreed for now, but time is the wrong unit for AI-built software; see [ai-workflow#10](https://github.com/JebadiahParillo/ai-workflow/issues/10)
-- Shaped by: Jeb with Claude, 2026-12-09 (draft, waiting on Jeb)
+- Shaped by: Jeb with Claude, 2026-12-09
 - Tracker: none yet; set up at `/setup-repo` in phase 4
 - Brief: [docs/brief.md](../brief.md)
 
@@ -38,11 +38,12 @@ beside it. Data stays on the phone.
   - drag a seated guest off the table → back to unseated
   - (+) on a table → [Edit table]
   - (+) "add table" → new table → [Edit table]
-  - "Save" → ? (see open questions)
+  - Share icon (the sketch's "Save") → OS share sheet with the plan file,
+    to send it to the other phone; the plan saves itself on the phone anyway
   - "Open plan" (in a small menu) → file picker → "Replace your plan?
     (a backup is kept)" → [Floor plan]
 
-[People panel]  (right side, collapses with ◁)
+[People panel]  (side panel, ◁ collapses it)
   unseated guests as name chips; filter: unseated | all | no RSVP yet
   - "+ Guest" → type a name;  "Paste list" → one name per line
   - tap a name → [Guest]
@@ -102,14 +103,11 @@ table, so a declined guest is visible on the floor plan.
   number from day one.
 - **Stack choice** → not here; phase 3 (`/new-app architecture`).
 
-## Open questions for Jeb
+## Left to the builder
 
-- What does **Save** do? The plan saves itself on the phone as it changes,
-  so Save could be "Share plan" (send the file to the other phone). Or
-  something else?
-- Is the screen meant for the phone held **sideways** (it's drawn wider
-  than tall), or upright with the panel narrower?
-- Does ◁ collapse the people panel?
+- Exact GUI: icons, where the menu and panel sit, gestures beyond the
+  breadboard. Jeb: refine as we go.
+- Phone held upright or sideways: either; the layout should work in both.
 
 ## No-gos
 

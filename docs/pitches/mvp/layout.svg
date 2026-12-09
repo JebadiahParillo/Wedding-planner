@@ -26,7 +26,7 @@
   <text x="755" y="205" fill="#222" stroke="none">name</text>
   <path d="M945 260 L925 275 L945 290 Z" stroke-width="4"/>
   <text x="725" y="330" fill="#222" stroke="none" font-size="22">list of people</text>
-  <text x="725" y="360" fill="#222" stroke="none" font-size="22">(? ◁ = collapse)</text>
+  <text x="725" y="360" fill="#222" stroke="none" font-size="22">(◁ collapses)</text>
 
   <!-- Drag a name to a seat -->
   <path d="M722 195 Q600 200 500 300" stroke-width="4" stroke-dasharray="12 10"/>
@@ -40,5 +40,5 @@
 
   <!-- Save -->
   <rect x="20" y="620" width="140" height="80"/>
-  <text x="45" y="670" fill="#222" stroke="none">Save ?</text>
+  <text x="45" y="670" fill="#222" stroke="none">Share</text>
 </svg>
