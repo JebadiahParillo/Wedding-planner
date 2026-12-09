@@ -144,3 +144,30 @@ export function syncStatus({ syncedAt, waiting = 0, offline = false, error = '' 
   if (min < 48 * 60) return `Synced ${Math.floor(min / 60)} h ago`;
   return `Synced ${Math.floor(min / (24 * 60))} days ago`;
 }
+
+// Live updates (#25): a socket to the plan's Durable Object that reports
+// each new revision while the app is open. onClose runs when the connection
+// drops, not when close() is called. The phone still pulls on open and on
+// return to the app, so a lost socket loses nothing.
+export function watchPlan({ pageUrl, id, onRev, onClose, WebSocketImpl = WebSocket }) {
+  const url = new URL(`sync/${id}`, pageUrl);
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+  url.hash = '';
+  const ws = new WebSocketImpl(url.href);
+  ws.onmessage = (event) => {
+    let rev;
+    try {
+      ({ rev } = JSON.parse(event.data));
+    } catch {
+      return;
+    }
+    if (Number.isInteger(rev)) onRev(rev);
+  };
+  ws.onclose = () => onClose();
+  return {
+    close() {
+      ws.onclose = null;
+      ws.close();
+    },
+  };
+}

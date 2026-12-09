@@ -30,12 +30,21 @@ async function hash(token) {
 // PUT { baseRev, data, token }: { rev } when baseRev is the current revision,
 //   else 409 with { rev, data } so the phone can merge; 403 for another token.
 // DELETE { token }: removes the plan, so an old Sync link stops working.
+// GET with Upgrade: websocket: a socket that hears { rev } after each push,
+//   so an open phone pulls straight away (#25). It uses Cloudflare's
+//   hibernation API, so a quiet socket costs nothing.
 export class PlanStore {
   constructor(ctx) {
+    this.ctx = ctx;
     this.storage = ctx.storage;
   }
 
   async fetch(request) {
+    if (request.headers.get('Upgrade') === 'websocket') {
+      const pair = new WebSocketPair(); // Cloudflare only; scripts/serve.js does its own
+      this.ctx.acceptWebSocket(pair[1]);
+      return new Response(null, { status: 101, webSocket: pair[0] });
+    }
     const saved = await this.storage.get('plan');
     if (request.method === 'GET') {
       return saved ? json({ rev: saved.rev, data: saved.data }) : json({ error: 'No plan' }, 404);
@@ -65,6 +74,17 @@ export class PlanStore {
     const rev = saved?.rev ?? 0;
     if (body.baseRev !== rev) return json({ rev: saved.rev, data: saved.data }, 409);
     await this.storage.put('plan', { rev: rev + 1, data: body.data, tokenHash });
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        ws.send(JSON.stringify({ rev: rev + 1 }));
+      } catch {
+        // That phone has gone; it pulls when it comes back.
+      }
+    }
     return json({ rev: rev + 1 });
+  }
+
+  async webSocketClose(ws, code, reason) {
+    ws.close(code, reason);
   }
 }

@@ -45,15 +45,18 @@ flowchart LR
   In: `<input type="file">` behind "Open plan".
 - **Sync module** (`sync.js`): makes the **Sync link** (plan id and AES-GCM
   key after `#`), encrypts the plan before it leaves the phone, and runs one
-  push or pull. When the other phone pushed first, it merges the two with
+  push or pull, and `watchPlan` keeps a WebSocket open while the app is,
+  which hears each new revision so the phone pulls straight away (#25). When the other phone pushed first, it merges the two with
   `mergePlans(base, mine, theirs)` from `plan.js`, where base is the plan as
   both phones last agreed on it. No DOM and no storage; `main.js` keeps `wp.sync` and calls it.
 - **Cloudflare Worker** (`server/worker.js`): `/sync/<id>` goes to that
   plan's Durable Object, which keeps `{ rev, data, tokenHash }`, refuses a
   push made on an old revision, and refuses a push or delete without the
   plan's write token (derived from the key, so only a phone with the
-  **Sync link** has it); everything else is the app's files. `scripts/serve.js`
-  runs the same code locally with plans in memory.
+  **Sync link** has it); and tells open phones `{ rev }` after each push over
+  WebSockets on Cloudflare's hibernation API, so a quiet socket costs nothing; everything else is the app's files. `scripts/serve.js`
+  runs the same code locally with plans in memory, and does the WebSocket
+  handshake itself.
 - **Service worker** (`sw.js`) and **GitHub Pages**: Pages serves the files
   once; the worker caches them so the home-screen app opens in airplane mode.
 

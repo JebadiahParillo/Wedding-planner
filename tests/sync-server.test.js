@@ -110,3 +110,23 @@ test('a push to a deleted plan from an old revision is 404, not a new plan', asy
   assert.equal((await call(e, 'PUT', { baseRev: 1, data: 'plan B' })).status, 404);
   assert.equal((await call(e, 'GET')).status, 404);
 });
+
+// Scope #25: phones that are open hear when the revision moves.
+test('a push tells every open phone the new revision, and skips a dead one', async () => {
+  const e = env();
+  const heard = [];
+  const ctx = e.PLANS.get(ID).ctx;
+  ctx.acceptWebSocket({ send: (text) => heard.push(JSON.parse(text)) });
+  ctx.acceptWebSocket({ send: () => { throw new Error('gone'); } });
+  await call(e, 'PUT', { baseRev: 0, data: 'plan A' });
+  await call(e, 'PUT', { baseRev: 0, data: 'stale' });
+  await call(e, 'PUT', { baseRev: 1, data: 'plan B' });
+  assert.deepEqual(heard, [{ rev: 1 }, { rev: 2 }]);
+});
+
+test('a closing socket is closed by the plan store', async () => {
+  const e = env();
+  let closed = false;
+  await e.PLANS.get(ID).webSocketClose({ close: () => { closed = true; } }, 1000, 'bye');
+  assert.equal(closed, true);
+});

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import worker, { PlanStore } from '../server/worker.js';
 import { memoryPlans } from '../server/memory.js';
 import {
-  newSyncId, newSyncKey, syncLink, parseSyncLink, syncNow, stopSharing, syncStatus,
+  newSyncId, newSyncKey, syncLink, parseSyncLink, syncNow, stopSharing, syncStatus, watchPlan,
 } from '../app/sync.js';
 import { emptyPlan, addTable, renameTable, pasteGuests } from '../app/plan.js';
 
@@ -202,4 +202,34 @@ test('an offline error says so, for the status line', async () => {
   const err = await syncNow({ fetchFn, id: newSyncId(), key: KEY, rev: 0, dirty: true,
     plan: emptyPlan() }).catch((e) => e);
   assert.equal(err.offline, true);
+});
+
+// Scope #25: live updates while the app is open.
+class FakeSocket {
+  static last;
+  constructor(url) { this.url = url; FakeSocket.last = this; }
+  close() { this.closed = true; this.onclose?.(); }
+}
+
+test('watching a plan opens a socket beside the page and reports new revisions', () => {
+  const heard = [];
+  let closes = 0;
+  const watch = watchPlan({ pageUrl: 'https://x.dev/app/index.html#sync=abc', id: 'f'.repeat(32),
+    onRev: (rev) => heard.push(rev), onClose: () => closes++, WebSocketImpl: FakeSocket });
+  assert.equal(FakeSocket.last.url, `wss://x.dev/app/sync/${'f'.repeat(32)}`);
+  FakeSocket.last.onmessage({ data: '{"rev":4}' });
+  FakeSocket.last.onmessage({ data: 'not json' });
+  FakeSocket.last.onmessage({ data: '{"rev":"x"}' });
+  assert.deepEqual(heard, [4]);
+  FakeSocket.last.onclose();
+  assert.equal(closes, 1);
+  watch.close();
+  assert.equal(FakeSocket.last.closed, true);
+  assert.equal(closes, 1, 'closing on purpose is not reported as a drop');
+});
+
+test('a page on http watches over ws', () => {
+  watchPlan({ pageUrl: 'http://localhost:4173/', id: 'a'.repeat(32), onRev() {}, onClose() {},
+    WebSocketImpl: FakeSocket });
+  assert.equal(FakeSocket.last.url, `ws://localhost:4173/sync/${'a'.repeat(32)}`);
 });
