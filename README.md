@@ -1,8 +1,9 @@
 # Wedding Planner
 
-A phone app for laying out wedding seating: drag tables around a floor plan,
-add guests by name, and place people at tables. It runs from the iPhone home
-screen, works offline, and keeps the plan on the phone. Couples swap plans by
+A web app for laying out wedding seating: drag tables around a floor plan,
+add guests by name, and place people at tables. It runs from the iPhone or Android
+home screen, or in Chrome, Firefox, Safari or Edge on a Mac or PC; it works
+offline and keeps the plan on the device. Couples swap plans by
 sharing a plan file.
 
 - Live (staging until the MVP ships): https://jebadiahparillo.github.io/Wedding-planner/
@@ -28,6 +29,9 @@ with scopes #8 to #12. What works:
   Tables (onto a taken Seat swaps), or off every Table to unseat.
 - A Seat whose Guest said no shows its Backup guest, and the Table gets a
   red ring. Each Table shows "confirmed/seats · invited/seats".
+- Mac and PC: drag with the mouse; Tab to a Table or name and press Enter to
+  open it, Escape to close. The Guest sheet's Table picker seats a Guest
+  without dragging.
 - Menu: Share plan, Open plan (keeps the Previous plan), Categories,
   Restore previous plan, and when the plan was last shared.
 
@@ -49,13 +53,14 @@ There is no build step: `app/` is what gets deployed.
 
 ```
 npm ci
-npx playwright install webkit   # once; add --with-deps on Linux CI
-scripts/check                   # unit tests, syntax, end-to-end as an iPhone
+npx playwright install webkit chromium firefox   # once; add --with-deps on Linux CI
+scripts/check                   # unit tests, syntax, end-to-end on iPhone, Android and desktop
 scripts/check --quick           # unit tests and syntax only
 ```
 
 Where WebKit can't be installed (Claude cloud sessions), run
-`E2E_BROWSER=chromium scripts/check`. CI always uses WebKit.
+`E2E_BROWSER=chromium scripts/check`: the iPhone tests run in Chromium and
+the Firefox and Safari projects are skipped. CI runs every project.
 
 ## Deploy
 

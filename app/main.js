@@ -72,6 +72,7 @@ function render() {
     const { confirmed, invited, seats } = tableCounts(plan, table);
     const g = svg('g', { transform: `translate(${table.x * CELL + PAD} ${table.y * CELL + PAD})` });
     g.dataset.tableId = table.id;
+    g.setAttribute('tabindex', '0');
     g.append(svg('circle', { r: 3, class: 'table' }));
     for (const [text, dy] of [[table.name, -0.3], [`${confirmed}/${seats} · ${invited}/${seats}`, 1.3]]) {
       const label = svg('text', { y: dy });
@@ -135,6 +136,7 @@ function renderPeople() {
     const li = document.createElement('li');
     li.textContent = guest.name;
     li.dataset.guestId = guest.id;
+    li.tabIndex = 0;
     const colour = guestColour(plan, guest.id);
     if (colour) li.style.borderColor = colour;
     if (guest.rsvp !== 'invited') li.dataset.rsvp = guest.rsvp;
@@ -327,8 +329,9 @@ function openGuestSheet(guestId) {
   for (const radio of document.querySelectorAll('input[name=rsvp]')) {
     radio.checked = radio.value === (guest?.rsvp ?? 'invited');
   }
-  const table = guest && guestTable(plan, guest.id);
-  $('guest-table').textContent = guest ? `Table: ${table ? table.name : 'Unseated'}` : '';
+  $('guest-table').replaceChildren(option('', 'Unseated'),
+    ...plan.tables.map((t) => option(t.id, t.name)));
+  $('guest-table').value = (guest && guestTable(plan, guest.id)?.id) ?? '';
   $('guest-delete').hidden = !guest;
   $('guest-sheet').hidden = false;
   if (!guest) $('guest-name').focus();
@@ -351,7 +354,10 @@ $('guest-sheet').addEventListener('submit', (event) => {
       next = addGuest(next, { name, categoryId });
       id = next.guests.at(-1).id;
     }
-    return setRsvp(setCategory(next, id, categoryId), id, rsvp);
+    next = setRsvp(setCategory(next, id, categoryId), id, rsvp);
+    const tableId = $('guest-table').value;
+    if (tableId === (guestTable(next, id)?.id ?? '')) return next;
+    return tableId ? seatGuest(next, id, tableId) : unseatGuest(next, id);
   });
 });
 $('guest-delete').addEventListener('click', () => {
@@ -487,6 +493,26 @@ $('replace-ok').addEventListener('click', () => {
   change(pendingFile);
   pendingFile = null;
   $('replace-sheet').hidden = true;
+});
+
+// --- keyboard (Mac and PC) ----------------------------------------------------
+
+// Enter or Space opens what a tap opens; Escape closes sheets and the menu.
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    for (const sheet of document.querySelectorAll('.sheet')) sheet.hidden = true;
+    closeMenu();
+    return;
+  }
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  const target = event.target;
+  if (target.matches?.('li[data-guest-id]')) {
+    event.preventDefault();
+    openGuestSheet(target.dataset.guestId);
+  } else if (target.matches?.('g[data-table-id]')) {
+    event.preventDefault();
+    openTableSheet(target.dataset.tableId);
+  }
 });
 
 render();

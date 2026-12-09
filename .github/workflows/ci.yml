@@ -1,4 +1,4 @@
-# Runs scripts/check (unit tests, syntax, Playwright WebKit as an iPhone) on
+# Runs scripts/check (unit tests, syntax, Playwright on iPhone, Android and desktop) on
 # every pull request.
 name: CI
 on:
@@ -17,5 +17,5 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps webkit chromium
+      - run: npx playwright install --with-deps webkit chromium firefox
       - run: scripts/check

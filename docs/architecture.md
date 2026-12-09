@@ -54,7 +54,8 @@ framework, no runtime dependencies. See [ADR 0001](adr/0001-no-build-web-app-on-
 | Plan file | The same plan JSON wrapped with `format` and `version`, named `seating-plan-YYYY-MM-DD.json` | One format for storage and sharing; readable in any text app if something goes wrong | A custom extension like `.weddingplan` (may be greyed out in the iOS picker, unconfirmed); zip or binary |
 | Offline | Hand-written service worker, precache the app files, cache-first, cache name carries the version | ~40 lines; nothing to configure | Workbox (a build tool and a dependency) |
 | Logic tests | `node --test` (built into Node 22) on `plan.js` | No dependency; stable since Node 20 | Vitest or Jest (dependencies for what Node already does) |
-| End-to-end tests | Playwright, WebKit engine, `devices['iPhone 13']` (touch on) | Closest engine to iPhone Safari that runs in CI; the one dev dependency | No e2e (drag and offline would only be tested by hand) |
+| End-to-end tests | Playwright projects: iPhone 13 (WebKit, touch), Pixel 7 (Chromium, touch), Desktop Chrome, Desktop Firefox, Desktop Safari (WebKit) | Every platform the Couple might use (Android and desktop added by Jeb, 2026-12-09); the one dev dependency | No e2e (drag and offline would only be tested by hand) |
+| Desktop input | Same Pointer Events path for the mouse; Tab focuses Tables and name chips, Enter or Space opens their sheet, Escape closes sheets; the Guest sheet's Table picker seats a Guest without dragging | Mac and PC use, and a keyboard path for anyone who can't drag | |
 | Host | GitHub Pages, deployed by GitHub Actions from `app/` on `main` | Free, HTTPS, already in the brief. Needs the repo public on the free plan (Jeb chose public, 2026-12-09) | Cloudflare Pages or Netlify (another account) |
 
 ## Data
@@ -124,7 +125,9 @@ No APIs, keys or accounts. The design leans on the platform and the host.
 - **Plan module**: its exported functions are the seam. Unit tests with
   `node --test 'tests/*.test.js'` call them with plain objects; this is where the rules
   above are proved, including file round trip and version refusal.
-- **App page**: the page itself, driven by Playwright WebKit as an iPhone
+- **App page**: the same Playwright tests run as an iPhone, an Android phone
+  and desktop Chrome, Firefox and Safari (`playwright.config.js`); cloud
+  sessions run only the Chromium projects. The iPhone run is the page itself, driven by Playwright WebKit as an iPhone
   (touch, 390×664). Storage and the share sheet are the only things stubbed:
   `navigator.share` is replaced so the test can catch the file.
 - **Service worker**: in WebKit, Playwright checks the worker controls the
@@ -198,5 +201,6 @@ No APIs, keys or accounts. The design leans on the platform and the host.
 | Safari accepts a `.json` file in the share sheet | [web.dev Web Share](https://web.dev/articles/web-share) lists types for Chromium only | Unconfirmed: `canShare` check plus download fallback; spike on the iPhone |
 | `accept` on `<input type="file">` in iOS | [caniuse: input-file-accept](https://caniuse.com/input-file-accept) | Partial support; spike on the iPhone |
 | `<a download>` in iOS Safari | [caniuse: download](https://caniuse.com/download) | From iOS 13; behaviour in standalone mode unconfirmed (it is the fallback only) |
+| Android Chrome and desktop Firefox share a `.json` file | [web.dev Web Share](https://web.dev/articles/web-share) (Chromium's allowed types); Firefox desktop has no `navigator.share` | Not relied on: `canShare` is checked and the app falls back to a download, which works on both; check on a real Android phone |
 | Playwright `iPhone 13` runs WebKit with touch | local `playwright` device registry | Confirmed: `defaultBrowserType: 'webkit'`, `hasTouch: true` |
 | `node --test` stable | [Node test runner](https://nodejs.org/api/test.html) | Stable since Node 20 |

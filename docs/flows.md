@@ -69,7 +69,7 @@ flowchart TD
   panel["People panel<br/>Show: Unseated | All | No RSVP yet<br/>Category filter; '3 unseated of 40'"] --> pl["plan.js: peopleList"]
   newg([+ Guest]) --> gsheet["Guest sheet<br/>name, Category, RSVP, Table or Unseated"]
   tapchip([Tap a name chip or a Seat with a Guest]) --> gsheet
-  gsheet -- Done --> grules["plan.js: addGuest / renameGuest,<br/>setCategory, setRsvp"]
+  gsheet -- Done --> grules["plan.js: addGuest / renameGuest,<br/>setCategory, setRsvp; Table picker:<br/>seatGuest or unseatGuest"]
   gsheet -- "Delete guest" --> gdel["plan.js: deleteGuest<br/>empties their Seat, clears them as a Backup guest"]
   menu([Menu → Categories]) --> csheet["Categories sheet"] --> crules["plan.js: addCategory, renameCategory,<br/>recolourCategory, deleteCategory<br/>(its Guests become Uncategorised)"]
   toggle([People button]) --> hide["Panel hides; Floor plan takes the width"]
@@ -101,4 +101,15 @@ flowchart TD
   menu --> open["Open plan"] --> keep[("Current plan to wp.previous")] --> replaced["Opened plan in wp.plan"]
   menu --> restore{"Restore previous plan<br/>(shown only when wp.previous exists)"}
   restore --> swap["plan.js: restorePrevious<br/>swaps wp.plan and wp.previous,<br/>so a second restore undoes it"]
+```
+
+## Mac and PC (keyboard and mouse)
+
+The mouse uses the same Pointer Events path as a finger. With a keyboard:
+
+```mermaid
+flowchart LR
+  tab([Tab]) --> focus["A Table or a name chip"] -- "Enter / Space" --> sheet["Edit table or Guest sheet"]
+  sheet -- "Guest sheet: Table picker" --> seat["plan.js: seatGuest / unseatGuest"]
+  sheet -- Escape --> closed["Sheet and menu close"]
 ```
