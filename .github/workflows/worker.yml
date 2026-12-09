@@ -1,9 +1,9 @@
 # On merge to main: run the checks, stamp the service worker's cache name with
 # the commit, and deploy the Cloudflare Worker (app files + live sync, ADR 0004)
-# to wedding-planner.<account>.workers.dev. Needs the repository Actions
-# secrets CLOUDFLARE_API_TOKEN ("Edit Cloudflare Workers" template, one
-# account) and CLOUDFLARE_ACCOUNT_ID. GitHub Pages keeps deploying beside it
-# until the app moves (#24).
+# to wedding-planner.weddingplannerjs.workers.dev, where the app lives (ADR 0005).
+# Needs the repository Actions secrets CLOUDFLARE_API_TOKEN ("Edit Cloudflare
+# Workers" template, one account) and CLOUDFLARE_ACCOUNT_ID, and a workers.dev
+# subdomain on the account.
 name: Deploy to Cloudflare
 on:
   push:

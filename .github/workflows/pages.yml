@@ -1,6 +1,6 @@
-# On merge to main: run the checks, stamp the service worker's cache name with
-# the commit, and publish app/ to GitHub Pages. Needs Settings > Pages >
-# Source set to "GitHub Actions".
+# The old address (ADR 0005). On merge to main: publish app/ to GitHub Pages,
+# where it shows "The app has moved" and hides sync. Delete this workflow once
+# both phones use the Cloudflare address; the last deploy stays up.
 name: Deploy to Pages
 on:
   push:

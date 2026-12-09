@@ -10,6 +10,7 @@ export function memoryPlans(Store) {
         const storage = {
           get: async (k) => structuredClone(data.get(k)),
           put: async (k, v) => { data.set(k, structuredClone(v)); },
+          delete: async (k) => data.delete(k),
         };
         objects.set(id, new Store({ storage }));
       }

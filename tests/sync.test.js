@@ -4,8 +4,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker, { PlanStore } from '../server/worker.js';
 import { memoryPlans } from '../server/memory.js';
-import { newSyncId, newSyncKey, syncLink, parseSyncLink, syncNow } from '../app/sync.js';
-import { emptyPlan, addTable } from '../app/plan.js';
+import {
+  newSyncId, newSyncKey, syncLink, parseSyncLink, syncNow, stopSharing, syncStatus,
+} from '../app/sync.js';
+import { emptyPlan, addTable, renameTable, pasteGuests } from '../app/plan.js';
 
 // A fetch that talks to the real worker code, in memory.
 function server() {
@@ -59,8 +61,9 @@ test('the wrong key cannot read the plan', async () => {
 test('turning sync on pushes the plan as revision 1', async () => {
   const fetchFn = server();
   const id = newSyncId();
-  const out = await syncNow({ fetchFn, id, key: KEY, rev: 0, dirty: true, plan: plan('Mine') });
-  assert.deepEqual(out, { rev: 1, plan: null, lost: null });
+  const mine = plan('Mine');
+  const out = await syncNow({ fetchFn, id, key: KEY, rev: 0, dirty: true, plan: mine });
+  assert.deepEqual(out, { rev: 1, base: mine, plan: null, previous: null, clashes: [], dirty: false });
 });
 
 test('a phone with no changes pulls the other phone\'s plan', async () => {
@@ -70,27 +73,69 @@ test('a phone with no changes pulls the other phone\'s plan', async () => {
   const out = await syncNow({ fetchFn, id, key: KEY, rev: 0, dirty: false, plan: emptyPlan() });
   assert.equal(out.rev, 1);
   assert.equal(out.plan.tables[0].name, 'From A');
-  assert.equal(out.lost, null);
+  assert.deepEqual(out.base, out.plan);
+  assert.equal(out.previous, null);
 });
 
 test('a phone already up to date gets nothing new', async () => {
   const fetchFn = server();
   const id = newSyncId();
   await syncNow({ fetchFn, id, key: KEY, rev: 0, dirty: true, plan: plan('A') });
-  const out = await syncNow({ fetchFn, id, key: KEY, rev: 1, dirty: false, plan: plan('A') });
-  assert.deepEqual(out, { rev: 1, plan: null, lost: null });
+  const out = await syncNow({ fetchFn, id, key: KEY, rev: 1, dirty: false, plan: plan('A'),
+    base: plan('A') });
+  assert.equal(out.rev, 1);
+  assert.equal(out.plan, null);
 });
 
-test('a push the other phone beat takes theirs and hands back ours as lost', async () => {
+// Scope #22: a refused push merges instead of losing this phone's edits.
+test('a push the other phone beat merges both, keeps mine as previous, and pushes again', async () => {
   const fetchFn = server();
   const id = newSyncId();
-  await syncNow({ fetchFn, id, key: KEY, rev: 0, dirty: true, plan: plan('A') });
-  await syncNow({ fetchFn, id, key: KEY, rev: 1, dirty: true, plan: plan('A then B') });
-  const mine = plan('A then C');
-  const out = await syncNow({ fetchFn, id, key: KEY, rev: 1, dirty: true, plan: mine });
+  const base = pasteGuests(plan('Table 1'), 'Ada', null);
+  await syncNow({ fetchFn, id, key: KEY, rev: 0, dirty: true, plan: base });
+  const theirs = renameTable(base, base.tables[0].id, 'Top table');
+  await syncNow({ fetchFn, id, key: KEY, rev: 1, dirty: true, plan: theirs, base });
+  const mine = pasteGuests(base, 'Bo', null);
+
+  const out = await syncNow({ fetchFn, id, key: KEY, rev: 1, dirty: true, plan: mine, base });
   assert.equal(out.rev, 2);
-  assert.equal(out.plan.tables[0].name, 'A then B');
-  assert.deepEqual(out.lost, mine);
+  assert.deepEqual(out.base, theirs);
+  assert.equal(out.plan.tables[0].name, 'Top table');
+  assert.deepEqual(out.plan.guests.map((g) => g.name), ['Ada', 'Bo']);
+  assert.deepEqual(out.previous, mine);
+  assert.deepEqual(out.clashes, []);
+  assert.equal(out.dirty, true);
+
+  const again = await syncNow({ fetchFn, id, key: KEY, rev: out.rev, dirty: true, plan: out.plan,
+    base: out.base });
+  assert.deepEqual(again, { rev: 3, base: out.plan, plan: null, previous: null, clashes: [],
+    dirty: false });
+});
+
+test('a merge names what both phones changed', async () => {
+  const fetchFn = server();
+  const id = newSyncId();
+  const base = plan('Table 1');
+  await syncNow({ fetchFn, id, key: KEY, rev: 0, dirty: true, plan: base });
+  await syncNow({ fetchFn, id, key: KEY, rev: 1, dirty: true, base,
+    plan: renameTable(base, base.tables[0].id, 'Theirs') });
+  const out = await syncNow({ fetchFn, id, key: KEY, rev: 1, dirty: true, base,
+    plan: renameTable(base, base.tables[0].id, 'Mine') });
+  assert.equal(out.plan.tables[0].name, 'Theirs');
+  assert.deepEqual(out.clashes, ['Theirs']);
+});
+
+test('a merge that only takes theirs has nothing to push', async () => {
+  const fetchFn = server();
+  const id = newSyncId();
+  const base = plan('Table 1');
+  await syncNow({ fetchFn, id, key: KEY, rev: 0, dirty: true, plan: base });
+  const theirs = renameTable(base, base.tables[0].id, 'Theirs');
+  await syncNow({ fetchFn, id, key: KEY, rev: 1, dirty: true, base, plan: theirs });
+  const out = await syncNow({ fetchFn, id, key: KEY, rev: 1, dirty: true, base, plan: base });
+  assert.deepEqual(out.plan, theirs);
+  assert.equal(out.dirty, false);
+  assert.equal(out.previous, null);
 });
 
 test('joining a plan nobody has pushed is refused', async () => {
@@ -102,4 +147,59 @@ test('no connection is an error the app can show', async () => {
   const fetchFn = async () => { throw new TypeError('Failed to fetch'); };
   await assert.rejects(syncNow({ fetchFn, id: newSyncId(), key: KEY, rev: 0, dirty: true,
     plan: emptyPlan() }), /Offline/);
+});
+
+// Scope #23: only a phone with the Sync link can change the plan, and a
+// replaced link stops working.
+test('a phone with the id but another key cannot overwrite the plan', async () => {
+  const fetchFn = server();
+  const id = newSyncId();
+  await syncNow({ fetchFn, id, key: KEY, rev: 0, dirty: true, plan: plan('A') });
+  await assert.rejects(syncNow({ fetchFn, id, key: newSyncKey(), rev: 1, dirty: true,
+    plan: plan('Evil') }), /doesn't match/);
+  const stored = await fetchFn.env.PLANS.get(id).storage.get('plan');
+  assert.equal(stored.rev, 1);
+  assert.doesNotMatch(JSON.stringify(stored), new RegExp(KEY));
+});
+
+test('stopping sharing an old link: the other phone is told the link was replaced', async () => {
+  const fetchFn = server();
+  const id = newSyncId();
+  await syncNow({ fetchFn, id, key: KEY, rev: 0, dirty: true, plan: plan('A') });
+  await stopSharing({ fetchFn, id, key: KEY });
+  await assert.rejects(syncNow({ fetchFn, id, key: KEY, rev: 1, dirty: false, plan: plan('A') }),
+    /replaced/);
+  await assert.rejects(syncNow({ fetchFn, id, key: KEY, rev: 1, dirty: true, plan: plan('B') }),
+    /replaced/);
+});
+
+test('stopping sharing needs the right key, and offline is an error', async () => {
+  const fetchFn = server();
+  const id = newSyncId();
+  await syncNow({ fetchFn, id, key: KEY, rev: 0, dirty: true, plan: plan('A') });
+  await assert.rejects(stopSharing({ fetchFn, id, key: newSyncKey() }), /doesn't match/);
+  const offline = async () => { throw new TypeError('Failed to fetch'); };
+  await assert.rejects(stopSharing({ fetchFn: offline, id, key: KEY }), /Offline/);
+});
+
+test('the status line says when it last synced and what is waiting', () => {
+  const now = Date.parse('2026-12-09T12:00:00Z');
+  const ago = (min) => new Date(now - min * 60_000).toISOString();
+  assert.equal(syncStatus({}, now), 'Not synced yet');
+  assert.equal(syncStatus({ syncedAt: ago(0.2) }, now), 'Synced just now');
+  assert.equal(syncStatus({ syncedAt: ago(2) }, now), 'Synced 2 min ago');
+  assert.equal(syncStatus({ syncedAt: ago(125) }, now), 'Synced 2 h ago');
+  assert.equal(syncStatus({ syncedAt: ago(3000) }, now), 'Synced 2 days ago');
+  assert.equal(syncStatus({ syncedAt: ago(2), waiting: 1 }, now), '1 change waiting');
+  assert.equal(syncStatus({ syncedAt: ago(2), waiting: 3, offline: true }, now),
+    'Offline, 3 changes waiting');
+  assert.equal(syncStatus({ syncedAt: ago(2), offline: true }, now), 'Offline');
+  assert.equal(syncStatus({ syncedAt: ago(2), error: 'Sync failed (500)' }, now), 'Sync failed (500)');
+});
+
+test('an offline error says so, for the status line', async () => {
+  const fetchFn = async () => { throw new TypeError('Failed to fetch'); };
+  const err = await syncNow({ fetchFn, id: newSyncId(), key: KEY, rev: 0, dirty: true,
+    plan: emptyPlan() }).catch((e) => e);
+  assert.equal(err.offline, true);
 });
