@@ -6,7 +6,7 @@ import {
   renameTable, setSeatCount, deleteTable, nextTableSpot, TABLE_STEP,
   addGuest, renameGuest, setCategory, setRsvp, deleteGuest, renameCategory, recolourCategory,
   deleteCategory, peopleList, guestTable, shownGuest, tableFlagged, backupChoices, setBackup,
-  restorePrevious, pasteIntoCategory, guestSummary,
+  restorePrevious, pasteIntoCategory, mergePlans, guestSummary,
 } from './plan.js';
 import {
   newSyncId, newSyncKey, syncLink, parseSyncLink, syncNow, stopSharing, syncStatus,
