@@ -1,14 +1,14 @@
 # Wedding Planner
 
 A seating planner for one couple, as an offline web app on an iPhone or
-Android home screen, or in a desktop browser on a Mac or PC. No build step, no server, no runtime dependencies. How it's built:
+Android home screen, or in a desktop browser on a Mac or PC. No build step, no runtime dependencies; one small Cloudflare Worker (server/) for live sync. How it's built:
 docs/architecture.md and docs/adr/. Words: GLOSSARY.md (use them in code and UI).
 
 # Commands
 - Check everything: scripts/check (fast: scripts/check --quick; the Stop hook runs that)
 - Unit tests: npm test (node --test 'tests/*.test.js'); one file: node --test tests/plan.test.js
 - End-to-end: npx playwright test (one: npx playwright test -g "offline")
-- Run the app: npm run serve, then http://localhost:4173/
+- Run the app: npm run serve (app plus an in-memory sync server), then http://localhost:4173/
 - Install: npm ci, then npx playwright install webkit chromium firefox (CI adds --with-deps)
 
 # Rules
@@ -35,13 +35,20 @@ docs/architecture.md and docs/adr/. Words: GLOSSARY.md (use them in code and UI)
 - A new file in app/ must be added to FILES in app/sw.js or it won't work offline.
 - sw.js's cache name 'wp-dev' is replaced by the deploy with the commit SHA;
   keep that exact line or the deploy step fails.
-- All paths in app/ are relative: the site is served under /Wedding-planner/.
+- All paths in app/ are relative: the site is served under /Wedding-planner/
+  on Pages and at / on the Worker.
+- server/ must stay plain JS with no imports from npm or cloudflare:*, so
+  node --test and scripts/serve.js can run it; wrangler.jsonc wires it up.
+- Sync only works on the Worker's address; on Pages, /sync/ is a 404.
 
 # Decisions made outside the repo
 - Repo is public so GitHub Pages is free (Jeb, 2026-12-09). Never put a
   guest list, a real plan file or anything personal in the repo.
 - Deploy: merging to main deploys to https://jebadiahparillo.github.io/Wedding-planner/
-  via .github/workflows/pages.yml. Merging is Jeb's call.
+  via .github/workflows/pages.yml, and to the Cloudflare Worker via
+  .github/workflows/worker.yml (secrets CLOUDFLARE_API_TOKEN and
+  CLOUDFLARE_ACCOUNT_ID, added by Jeb 2026-12-09). Merging is Jeb's call.
+- Live sync is bet first, before table shapes (Jeb, 2026-12-09).
 - Tracker: GitHub Issues on this repo (.claude/tracker.md).
 
 ## Agent skills

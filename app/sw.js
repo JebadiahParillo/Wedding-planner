@@ -2,7 +2,7 @@
 // the commit SHA, so each deploy gets a new cache and drops the old one.
 const CACHE = 'wp-dev';
 const FILES = [
-  './', 'index.html', 'style.css', 'main.js', 'plan.js', 'manifest.webmanifest',
+  './', 'index.html', 'style.css', 'main.js', 'plan.js', 'sync.js', 'manifest.webmanifest',
   'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 

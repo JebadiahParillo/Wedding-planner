@@ -8,9 +8,11 @@ import {
   deleteCategory, peopleList, guestTable, shownGuest, tableFlagged, backupChoices, setBackup,
   restorePrevious, pasteIntoCategory,
 } from './plan.js';
+import { newSyncId, newSyncKey, syncLink, parseSyncLink, syncNow } from './sync.js';
 
 const PLAN_KEY = 'wp.plan';
 const PREVIOUS_KEY = 'wp.previous';
+const SYNC_KEY = 'wp.sync'; // { id, key, rev, dirty } while sync is on
 const COLOURS = ['#c0392b', '#2471a3', '#229954', '#b9770e', '#7d3c98', '#17a589'];
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -28,6 +30,16 @@ function load() {
 
 function change(next) {
   next.updatedAt = new Date().toISOString();
+  show(next);
+  if (sync) {
+    saveSync({ ...sync, dirty: true });
+    syncText = 'Changes waiting to sync';
+    syncSoon();
+  }
+}
+
+// Saves and draws a plan without counting it as a change to sync.
+function show(next) {
   try {
     localStorage.setItem(PLAN_KEY, JSON.stringify(next));
   } catch {
@@ -449,6 +461,7 @@ $('menu-open').addEventListener('click', () => {
   const open = $('menu').hidden;
   $('last-shared').textContent = lastShared();
   $('restore').hidden = !localStorage.getItem(PREVIOUS_KEY);
+  showSyncStatus();
   $('menu').hidden = !open;
   $('menu-open').setAttribute('aria-expanded', String(open));
 });
@@ -533,7 +546,128 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
+// --- live sync (ADR 0004) -------------------------------------------------------
+
+let sync = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null');
+let syncing = null;
+let syncTimer = null;
+let syncText = '';
+
+function saveSync(next) {
+  sync = next;
+  if (next) localStorage.setItem(SYNC_KEY, JSON.stringify(next));
+  else localStorage.removeItem(SYNC_KEY);
+}
+
+function syncSoon() {
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(runSync, 300);
+}
+
+// One round at a time; a change made during a round starts another after it.
+async function runSync() {
+  if (!sync || syncing) return syncing;
+  const sent = plan;
+  const { id, key, rev, dirty } = sync;
+  syncing = syncNow({ id, key, rev, dirty, plan: sent })
+    .then((out) => {
+      if (!sync || sync.id !== id) return;
+      const changedSince = plan !== sent;
+      if (out.lost) {
+        localStorage.setItem(PREVIOUS_KEY, JSON.stringify(out.lost));
+        say('Your partner changed the plan at the same time. Theirs was kept; yours is the previous plan in the menu.');
+      }
+      if (out.plan && !changedSince) show(out.plan);
+      // Edited while the round was out: keep the old revision so the next
+      // push is checked against what the other phone sent.
+      const behind = out.plan && changedSince;
+      saveSync({ id, key, rev: behind ? rev : out.rev, dirty: changedSince });
+      syncText = `Synced at ${new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+    })
+    .catch((err) => { syncText = err.message; })
+    .finally(() => {
+      syncing = null;
+      showSyncStatus();
+      if (sync?.dirty) syncSoon();
+    });
+  return syncing;
+}
+
+function showSyncStatus() {
+  $('sync-on').hidden = Boolean(sync);
+  $('sync-show').hidden = !sync;
+  $('sync-status').hidden = !sync;
+  $('sync-status').textContent = syncText || 'Not synced yet';
+}
+
+function openSyncSheet() {
+  $('sync-link').value = syncLink(location.href, sync.id, sync.key);
+  $('sync-sheet').hidden = false;
+}
+
+$('sync-on').addEventListener('click', async () => {
+  closeMenu();
+  saveSync({ id: newSyncId(), key: newSyncKey(), rev: 0, dirty: true });
+  openSyncSheet();
+  await runSync();
+});
+$('sync-show').addEventListener('click', () => {
+  closeMenu();
+  openSyncSheet();
+});
+$('sync-share').addEventListener('click', async () => {
+  try {
+    await navigator.share({ title: 'Seating plan sync link', url: $('sync-link').value });
+  } catch (err) {
+    if (err.name !== 'AbortError') say('Could not share. Copy the link instead.');
+  }
+});
+$('sync-copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText($('sync-link').value);
+    say('Sync link copied.');
+  } catch {
+    $('sync-link').select();
+  }
+});
+$('sync-done').addEventListener('click', () => { $('sync-sheet').hidden = true; });
+
+$('sync-join').addEventListener('click', () => {
+  closeMenu();
+  $('join-link').value = '';
+  $('join-sheet').hidden = false;
+});
+$('join-cancel').addEventListener('click', () => { $('join-sheet').hidden = true; });
+$('join-sheet').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  try {
+    const { id, key } = parseSyncLink($('join-link').value);
+    const out = await syncNow({ id, key, rev: 0, dirty: false, plan });
+    localStorage.setItem(PREVIOUS_KEY, JSON.stringify(plan));
+    saveSync({ id, key, rev: out.rev, dirty: false });
+    show(out.plan);
+    $('join-sheet').hidden = true;
+    say('');
+    syncText = 'Synced just now';
+    showSyncStatus();
+  } catch (err) {
+    say(err.message);
+  }
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') runSync();
+});
+window.addEventListener('online', () => runSync());
+
 render();
+showSyncStatus();
+runSync();
+// A Sync link opened in this browser offers to join it.
+if (!sync && /#sync=/.test(location.hash)) {
+  $('join-link').value = location.href;
+  $('join-sheet').hidden = false;
+}
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
