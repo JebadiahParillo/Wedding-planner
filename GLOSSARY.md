@@ -13,7 +13,7 @@ The two people planning the wedding, and the only users.
 _Avoid_: user, admin, owner
 
 **Guest**:
-A person invited to the wedding, known by name; two **Guests** may share a name.
+A person on the **Couple**'s working guest list, known by name; two **Guests** may share a name.
 _Avoid_: invitee, attendee, person
 
 **RSVP**:
@@ -51,7 +51,7 @@ _Avoid_: backup (alone), fallback, substitute, plus-one
 How many of a **Table**'s **Seats** show a **Guest** whose **RSVP** is yes.
 
 **Invited count**:
-How many of a **Table**'s **Seats** show a **Guest** whose **RSVP** is not no.
+How many of a **Table**'s **Seats** show any **Guest**, whatever their **RSVP**.
 
 **People panel**:
 The side panel listing **Guests**, by default the **Unseated** ones.

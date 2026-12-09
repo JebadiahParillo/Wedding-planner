@@ -83,8 +83,9 @@ Rules the plan module enforces (and tests):
   flags the table. A backup guest stands in only while unseated and not a
   "no" themselves, so nobody shows in two places.
 - Counts per table: **confirmed** = seats whose shown guest said yes;
-  **invited** = seats whose shown guest hasn't said no; both "out of" the
-  seat count. (Our reading of "everyone invited"; Jeb to confirm in the PR.)
+  **invited** = seats with a shown guest, whatever their RSVP; both "out
+  of" the seat count. The guest list is a working list: everyone on it counts
+  as invited until their RSVP changes (Jeb, 2026-12-09).
 
 Where it lives, all in `localStorage` on the Pages origin:
 
