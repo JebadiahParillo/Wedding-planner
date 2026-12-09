@@ -12,7 +12,10 @@ summary: Architecture for the Wedding Planner MVP, a no-build offline web app on
 ## Shape of the system
 
 One static web app, one process (the page), plus a service worker so it opens
-offline. Nothing runs on a server; GitHub Pages only hands out the files.
+offline. For live sync, a Cloudflare Worker keeps one encrypted copy of the
+plan per Couple ([ADR 0004](adr/0004-live-sync-through-a-durable-object-per-plan.md));
+it never sees a guest's name. GitHub Pages and the Worker both hand out the
+app files until the app moves to the Worker (#24).
 
 ```mermaid
 flowchart LR
@@ -22,6 +25,8 @@ flowchart LR
   ui <--> os["iOS share sheet<br/>and Files picker<br/>owns: moving plan files"]
   sw["Service worker<br/>owns: offline copy of the app"] -. serves app files .-> ui
   pages["GitHub Pages<br/>owns: hosting the app files"] --> sw
+  ui <--> syncmod["Sync module (sync.js)<br/>owns: sync link, encryption,<br/>push and pull"]
+  syncmod <--> worker["Cloudflare Worker + Durable Object<br/>one per plan: rev + encrypted plan<br/>also serves the app files"]
 ```
 
 - **App page** (`index.html` + ES modules): draws the floor plan and the
@@ -36,6 +41,13 @@ flowchart LR
 - **iOS share sheet and Files picker**: the only way a plan leaves or enters
   the phone. Out: `navigator.share({ files })`, falling back to a download.
   In: `<input type="file">` behind "Open plan".
+- **Sync module** (`sync.js`): makes the **Sync link** (plan id and AES-GCM
+  key after `#`), encrypts the plan before it leaves the phone, and runs one
+  push or pull. No DOM and no storage; `main.js` keeps `wp.sync` and calls it.
+- **Cloudflare Worker** (`server/worker.js`): `/sync/<id>` goes to that
+  plan's Durable Object, which keeps `{ rev, data }` and refuses a push made
+  on an old revision; everything else is the app's files. `scripts/serve.js`
+  runs the same code locally with plans in memory.
 - **Service worker** (`sw.js`) and **GitHub Pages**: Pages serves the files
   once; the worker caches them so the home-screen app opens in airplane mode.
 
@@ -111,7 +123,11 @@ Where it lives, all in `localStorage` on the Pages origin:
 | Key | Holds |
 | --- | ----- |
 | `wp.plan` | the current plan, written after every change |
-| `wp.previous` | the plan as it was before the last "Open plan" |
+| `wp.previous` | the plan as it was before the last "Open plan", "Join sync", or a sync the other phone won |
+| `wp.sync` | `{ id, key, rev, dirty }` while sync is on: the plan's id and key, the last revision seen, and whether this phone has changes to push |
+
+On the Worker, each plan's Durable Object stores `{ rev, data }`, where
+`data` is `base64url(iv).base64url(AES-GCM ciphertext)` of the plan JSON.
 
 A **plan file** is `{ "format": "wedding-plan", "version": 2, "savedAt": …, "plan": {…} }`.
 Opening a file with a newer version, or that isn't a plan file, is refused
@@ -122,11 +138,13 @@ version 2 file and says to update the app.
 
 ## Outside services
 
-No APIs, keys or accounts. The design leans on the platform and the host.
+No accounts. The one key is the deploy's Cloudflare API token, kept as a
+repository Actions secret. The design leans on the platform and the host.
 
 | Service | Used for | Limits and cost | Sandbox? | Verified |
 | ------- | -------- | --------------- | -------- | -------- |
-| GitHub Pages | Serving the app files over HTTPS | Free for public repos only; private needs a paid plan. 1 GB site, 100 GB/month soft bandwidth, 10 builds/hour | Any branch can be served locally with `python3 -m http.server` | 2026-12-09 |
+| GitHub Pages | Serving the app files over HTTPS | Free for public repos only; private needs a paid plan. 1 GB site, 100 GB/month soft bandwidth, 10 builds/hour | `npm run serve` serves any branch locally | 2026-12-09 |
+| Cloudflare Workers + Durable Objects | Live sync, and the app files | Free plan: 100,000 requests/day, 100,000 rows written/day, 5 GB stored; static files free and unlimited. Over a limit, requests fail; nothing is charged | `npm run serve` (plans in memory); `wrangler dev` for the real runtime | 2026-12-09 |
 | iOS Safari, home-screen app | Running the app, offline, full screen | Free | Playwright WebKit with iPhone 13 emulation; the real check is Jeb's iPhone | 2026-12-09 |
 | iOS share sheet (Web Share) | Sending a plan file | Needs a tap (user gesture). Whether iOS accepts a `.json` file is unconfirmed; the app checks `navigator.canShare` and falls back to a download | Desktop Safari or the iPhone | 2026-12-09 |
 | iOS Files picker | "Open plan" | `accept` is only partly supported on iOS; we use `.json,application/json` and drop `accept` if the spike shows files greyed out | The iPhone | 2026-12-09 |
@@ -163,9 +181,13 @@ No APIs, keys or accounts. The design leans on the platform and the host.
 
 ## Secrets and risk
 
-- **Secrets**: none. No keys, tokens or accounts in the app. Deploy uses the
-  repo's built-in `GITHUB_TOKEN` with `pages: write` only.
-- **Money**: none can be spent; nothing calls a paid service.
+- **Secrets**: no keys, tokens or accounts in the app. The Pages deploy uses
+  the repo's built-in `GITHUB_TOKEN` with `pages: write` only. The Cloudflare
+  deploy uses the Actions secrets `CLOUDFLARE_API_TOKEN` ("Edit Cloudflare
+  Workers" template, one account) and `CLOUDFLARE_ACCOUNT_ID`. A plan's sync
+  key lives only in its **Sync link** and on the phones.
+- **Money**: none can be spent; the Cloudflare account is on the free plan,
+  where going over a limit fails requests instead of charging.
 - **What a bug could cost**: the guest list. Guards:
   - autosave after every change, in one synchronous write;
   - "Open plan" asks first and keeps the old plan in `wp.previous`, with
@@ -173,7 +195,7 @@ No APIs, keys or accounts. The design leans on the platform and the host.
   - a bad or newer file is refused before anything is touched;
   - the menu shows when the plan was last shared, as a nudge to export.
 - **Privacy**: guest names never leave the phone except in a file the couple
-  sends. No analytics, fonts, CDNs or third-party scripts (also needed for
+  sends, or encrypted for sync with a key the server never sees. No analytics, fonts, CDNs or third-party scripts (also needed for
   offline); a Content-Security-Policy meta tag limits the page to its own
   origin. The app's code and URL are public; the data is not.
 - **Stale app after an update**: the cache name carries the deployed commit,
@@ -189,6 +211,11 @@ No APIs, keys or accounts. The design leans on the platform and the host.
 - **How**: on push to `main`, a GitHub Actions workflow runs the checks,
   writes the commit SHA into `sw.js`'s cache name, and publishes `app/` with
   `actions/upload-pages-artifact` and `actions/deploy-pages`. No build step.
+- **Cloudflare** (live sync, ADR 0004): on push to `main`,
+  `.github/workflows/worker.yml` runs the same checks, stamps `sw.js`, and
+  runs `wrangler deploy` (`cloudflare/wrangler-action@v4`, config in
+  `wrangler.jsonc`) to `wedding-planner.<account>.workers.dev`. Sync works
+  only there until #24 moves the app.
 - **Roll back**: revert the commit on `main` and push; the workflow deploys
   the previous files under a new cache name. Phones pick it up on the next
   launch with a connection. The plan in storage is untouched, and the format

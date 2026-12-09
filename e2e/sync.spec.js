@@ -1,0 +1,67 @@
+// Scope #21: two phones share one Plan through the sync server. Each phone
+// is its own browser context, so each has its own storage, like two devices.
+import { test, expect } from '@playwright/test';
+import { tables, addTable, pasteGuests, panel } from './helpers.js';
+
+const menu = (page) => page.getByRole('button', { name: 'Menu' }).click();
+
+async function phone(browser, use) {
+  const context = await browser.newContext({ ...use, baseURL: 'http://localhost:4173/' });
+  const page = await context.newPage();
+  await page.goto('./');
+  return { context, page };
+}
+
+test('a change on one phone shows up on the other', async ({ browser }, testInfo) => {
+  const a = await phone(browser, testInfo.project.use);
+  const b = await phone(browser, testInfo.project.use);
+
+  await pasteGuests(a.page, 'Ada\nBo', 'Friends');
+  await addTable(a.page);
+  await menu(a.page);
+  await a.page.getByRole('button', { name: 'Turn on sync' }).click();
+  const link = await a.page.getByRole('textbox', { name: 'Sync link', exact: true }).inputValue();
+  expect(link).toMatch(/#sync=[0-9a-f]{32}\.[A-Za-z0-9_-]{43}$/);
+  await a.page.getByRole('button', { name: 'Done' }).click();
+  await menu(a.page);
+  await expect(a.page.locator('#sync-status')).toContainText('Synced');
+
+  // B already has a table of its own; joining replaces it and keeps it.
+  await addTable(b.page);
+  await addTable(b.page);
+  await menu(b.page);
+  await b.page.getByRole('button', { name: 'Join sync' }).click();
+  await b.page.getByLabel('Paste the sync link').fill(link);
+  await b.page.getByRole('button', { name: 'Join' }).click();
+  await expect(tables(b.page)).toHaveCount(1);
+  await expect(panel(b.page)).toContainText('Ada');
+  await menu(b.page);
+  await expect(b.page.getByRole('button', { name: 'Restore previous plan' })).toBeVisible();
+  await menu(b.page);
+
+  // A adds a table; B gets it on its next open.
+  await addTable(a.page);
+  await menu(a.page);
+  await expect(a.page.locator('#sync-status')).toContainText('Synced');
+  await b.page.reload();
+  await expect(tables(b.page)).toHaveCount(2);
+
+  // And back the other way.
+  await addTable(b.page);
+  await menu(b.page);
+  await expect(b.page.locator('#sync-status')).toContainText('Synced');
+  await a.page.reload();
+  await expect(tables(a.page)).toHaveCount(3);
+
+  await a.context.close();
+  await b.context.close();
+});
+
+test('a link that isn\'t a sync link is refused', async ({ page }) => {
+  await page.goto('./');
+  await menu(page);
+  await page.getByRole('button', { name: 'Join sync' }).click();
+  await page.getByLabel('Paste the sync link').fill('https://example.com/');
+  await page.getByRole('button', { name: 'Join' }).click();
+  await expect(page.getByRole('alert')).toContainText("isn't a sync link");
+});

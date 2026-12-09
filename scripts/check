@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 
 QUICK=(
   "node --test 'tests/*.test.js'"
-  "for f in app/*.js tests/*.js e2e/*.js playwright.config.js; do node --check \"\$f\" || exit 1; done"
+  "for f in app/*.js server/*.js scripts/*.js tests/*.js e2e/*.js playwright.config.js; do node --check \"\$f\" || exit 1; done"
 )
 FULL=(
   "${QUICK[@]}"

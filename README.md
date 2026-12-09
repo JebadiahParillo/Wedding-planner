@@ -4,15 +4,17 @@ A web app for laying out wedding seating: drag tables around a floor plan,
 add guests by name, and place people at tables. It runs from the iPhone or Android
 home screen, or in Chrome, Firefox, Safari or Edge on a Mac or PC; it works
 offline and keeps the plan on the device. Couples swap plans by
-sharing a plan file.
+sharing a plan file, or keep one plan in step on both phones with live sync.
 
 - Live (staging until the MVP ships): https://jebadiahparillo.github.io/Wedding-planner/
 - What and why: [docs/brief.md](docs/brief.md), [docs/pitches/mvp.md](docs/pitches/mvp.md)
 - How it's built: [docs/architecture.md](docs/architecture.md), [docs/adr/](docs/adr/)
 - Flows: [docs/flows.md](docs/flows.md). Words: [GLOSSARY.md](GLOSSARY.md)
-- Building: [table shapes and the room](docs/pitches/table-shapes.md) (#15),
-  [live sync between the phones](docs/pitches/live-sync.md).
-  Hosting beyond Pages: [docs/research/hosting.md](docs/research/hosting.md)
+- Being built: [live sync between the phones](docs/pitches/live-sync.md)
+  ([#20](https://github.com/JebadiahParillo/Wedding-planner/issues/20)) and
+  [table shapes and the room](docs/pitches/table-shapes.md)
+  ([#15](https://github.com/JebadiahParillo/Wedding-planner/issues/15)).
+  Hosting options: [docs/research/hosting.md](docs/research/hosting.md)
 
 ## Status
 
@@ -39,6 +41,12 @@ with scopes #8 to #12. What works:
   without dragging.
 - Menu: Share plan, Open plan (keeps the Previous plan), Categories,
   Restore previous plan, and when the plan was last shared.
+- Live sync (first scope, #21; only on the Cloudflare address for now):
+  Turn on sync gives a Sync link; Join sync on the other phone takes it. The
+  plan is encrypted on the phone before it leaves, so the server can't read
+  it. Each phone syncs on change, on open and when back online; if both
+  changed at once, the second keeps the other's plan and its own becomes the
+  Previous plan (merging comes in #22).
 
 Still to check on the iPhone (see the pitch's spikes): drag feel, 20 Tables
 legible, `.json` in the share sheet, the Files picker, the home-screen app
@@ -46,13 +54,15 @@ offline.
 
 ## Run it locally
 
-Needs Node 22 and Python 3 (only to serve the files).
+Needs Node 22.
 
 ```
-npm run serve            # http://localhost:4173/
+npm run serve            # http://localhost:4173/, with a sync server in memory
 ```
 
-There is no build step: `app/` is what gets deployed.
+There is no build step: `app/` is what gets deployed. `server/` is the
+Cloudflare Worker for live sync; `npm run serve` runs it with plans kept in
+memory.
 
 ## Check it
 
@@ -70,8 +80,12 @@ the Firefox and Safari projects are skipped. CI runs every project.
 ## Deploy
 
 Merging to `main` runs the checks and publishes `app/` to GitHub Pages
-(`.github/workflows/pages.yml`). Roll back by reverting the commit on `main`.
-One-time setup: Settings → Pages → Source: **GitHub Actions**.
+(`.github/workflows/pages.yml`) and to the Cloudflare Worker with live sync
+(`.github/workflows/worker.yml`, config in `wrangler.jsonc`), at
+`https://wedding-planner.<account subdomain>.workers.dev/`. Roll back by
+reverting the commit on `main`. One-time setup: Settings → Pages → Source:
+**GitHub Actions**, and the Actions secrets `CLOUDFLARE_API_TOKEN` and
+`CLOUDFLARE_ACCOUNT_ID`.
 
 ## Working in this repo
 

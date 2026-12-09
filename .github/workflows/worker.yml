@@ -1,0 +1,32 @@
+# On merge to main: run the checks, stamp the service worker's cache name with
+# the commit, and deploy the Cloudflare Worker (app files + live sync, ADR 0004)
+# to wedding-planner.<account>.workers.dev. Needs the repository Actions
+# secrets CLOUDFLARE_API_TOKEN ("Edit Cloudflare Workers" template, one
+# account) and CLOUDFLARE_ACCOUNT_ID. GitHub Pages keeps deploying beside it
+# until the app moves (#24).
+name: Deploy to Cloudflare
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cloudflare
+  cancel-in-progress: false
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Stamp the cache name with the commit
+        run: sed -i "s/const CACHE = 'wp-dev';/const CACHE = 'wp-${GITHUB_SHA::7}';/" app/sw.js && grep -q "wp-${GITHUB_SHA::7}" app/sw.js
+      - uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4.172.1'
