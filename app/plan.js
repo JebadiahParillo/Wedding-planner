@@ -58,6 +58,53 @@ export function seatGuest(plan, guestId, tableId) {
   return next;
 }
 
+// Where a guest sits, as { table, index }, or null when unseated.
+function findSeat(plan, guestId) {
+  for (const table of plan.tables) {
+    const index = table.seats.findIndex((s) => s.guestId === guestId);
+    if (index >= 0) return { table, index };
+  }
+  return null;
+}
+
+// Dropping a guest on a chosen seat. If someone holds it, they swap places
+// with the dragged guest, or go back to unseated if the dragged guest was.
+export function seatAt(plan, guestId, tableId, seatIndex) {
+  const next = copy(plan);
+  const table = next.tables.find((t) => t.id === tableId);
+  if (!table) throw new Error('No such table');
+  const seat = table.seats[seatIndex];
+  if (!seat) throw new Error('No such seat');
+  if (seat.guestId === guestId) return next;
+  const from = findSeat(next, guestId);
+  if (from) from.table.seats[from.index].guestId = seat.guestId;
+  seat.guestId = guestId;
+  return next;
+}
+
+export function unseatGuest(plan, guestId) {
+  const next = copy(plan);
+  const at = findSeat(next, guestId);
+  if (at) at.table.seats[at.index].guestId = null;
+  return next;
+}
+
+// Tables sit on whole grid cells, never left of or above the floor plan.
+export function moveTable(plan, tableId, x, y) {
+  const next = copy(plan);
+  const table = next.tables.find((t) => t.id === tableId);
+  if (!table) throw new Error('No such table');
+  table.x = Math.max(0, Math.round(x));
+  table.y = Math.max(0, Math.round(y));
+  return next;
+}
+
+export function guestColour(plan, guestId) {
+  const guest = plan.guests.find((g) => g.id === guestId);
+  if (!guest) return null;
+  return plan.categories.find((c) => c.id === guest.categoryId)?.colour ?? null;
+}
+
 export function unseatedGuests(plan) {
   const seated = new Set(plan.tables.flatMap((t) => t.seats.map((s) => s.guestId)));
   return plan.guests.filter((g) => !seated.has(g.id));

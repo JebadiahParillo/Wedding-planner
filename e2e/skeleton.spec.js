@@ -31,7 +31,7 @@ test('paste, seat, persist, share and open a plan', async ({ page, context }) =>
   await page.getByLabel('Names, one per line').fill('Ann\nBob\nCat');
   await page.getByLabel('Category').fill('Her family');
   await page.getByRole('button', { name: 'Add guests' }).click();
-  const panel = page.getByRole('region', { name: 'Unseated guests' });
+  const panel = page.getByRole('region', { name: 'People' });
   await expect(panel.getByRole('listitem')).toHaveText(['Ann', 'Bob', 'Cat']);
 
   // Add a table and drag a guest onto it.
@@ -71,7 +71,7 @@ async function seatOneGuest(page) {
   await page.getByLabel('Names, one per line').fill('Ann');
   await page.getByRole('button', { name: 'Add guests' }).click();
   await page.getByRole('button', { name: 'Add table' }).click();
-  await dragTo(page, page.getByRole('region', { name: 'Unseated guests' }).getByText('Ann'),
+  await dragTo(page, page.getByRole('region', { name: 'People' }).getByText('Ann'),
     page.locator('[data-table-id]').first());
   await expect(page.locator('[data-table-id]').first()).toContainText('0/8 · 1/8');
 }

@@ -30,3 +30,23 @@ flowchart TD
   ask -- yes --> prev[("Current plan to wp.previous")] --> save
   ask -- cancel --> page
 ```
+
+## Seating by drag (#8)
+
+Every drag starts with a press. A press that moves less than 6 px is a tap
+(it opens a sheet, see below); anything more is a drag. What the finger
+lands on decides the rule in `plan.js`.
+
+```mermaid
+flowchart TD
+  press([Press]) --> what{"What was pressed?"}
+  what -- "name chip in People panel" --> guest["Drag a Guest<br/>(ghost chip follows the finger)"]
+  what -- "Seat holding a Guest" --> guest
+  what -- "Table body" --> table["Drag the Table"] --> snap["plan.js: moveTable<br/>snaps to whole grid cells"]
+  guest --> drop{"Lifted over?"}
+  drop -- "a Seat" --> seatat["plan.js: seatAt<br/>occupied: swap if the Guest came from a Seat,<br/>else its Guest goes back to Unseated"]
+  drop -- "a Table, not a Seat" --> seatg["plan.js: seatGuest<br/>first empty Seat; a full Table refuses with a message"]
+  drop -- "anywhere else, from a Seat" --> unseat["plan.js: unseatGuest"]
+  drop -- "anywhere else, from the panel" --> nothing["Nothing changes"]
+  seatat & seatg & unseat & snap --> save[("Autosave to wp.plan")]
+```
