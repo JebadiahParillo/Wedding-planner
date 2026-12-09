@@ -5,8 +5,8 @@ summary: Live sync keeps one encrypted Plan per Couple in a Cloudflare Durable O
 
 The two phones sync one **Plan** through a Cloudflare Worker
 (`server/worker.js`). Each **Plan** has its own Durable Object (`PlanStore`)
-holding only `{ rev, data }`: a revision number and the **Plan** encrypted
-with AES-GCM on the phone. A push names the revision it was made on and is
+holding only `{ rev, data, tokenHash }`: a revision number, the **Plan**
+encrypted with AES-GCM on the phone, and the SHA-256 of a write token. A push names the revision it was made on and is
 refused (409, with what the server has) if the other phone pushed first.
 There are no accounts: the **Sync link** carries the plan's id and key after
 `#`, which browsers never send to a server, so the server can't read a
@@ -26,6 +26,14 @@ one plan document. Chosen by Jeb, 2026-12-09 ([pitch](../pitches/live-sync.md),
   two people.
 
 ## Consequences
+
+- Only a phone with the **Sync link** can change or delete the **Plan** (#23):
+  each push carries a write token derived from the link's key with HKDF, and
+  the Durable Object keeps only the token's hash. The pitch said an HMAC of
+  each push; a derived token is simpler and stops the same thing, since the
+  server can't check an HMAC without the key. Anyone with the plan id can
+  still read the ciphertext. "New sync link" deletes the old **Plan** on the
+  server, so the old link stops working. Not built: a rate limit per address.
 
 - The phone that pushes second merges (#22): it keeps the **Plan** both
   phones last agreed on as the base, and `mergePlans(base, mine, theirs)` in

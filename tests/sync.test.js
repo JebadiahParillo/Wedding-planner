@@ -4,7 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker, { PlanStore } from '../server/worker.js';
 import { memoryPlans } from '../server/memory.js';
-import { newSyncId, newSyncKey, syncLink, parseSyncLink, syncNow } from '../app/sync.js';
+import {
+  newSyncId, newSyncKey, syncLink, parseSyncLink, syncNow, stopSharing, syncStatus,
+} from '../app/sync.js';
 import { emptyPlan, addTable, renameTable, pasteGuests } from '../app/plan.js';
 
 // A fetch that talks to the real worker code, in memory.
@@ -145,4 +147,59 @@ test('no connection is an error the app can show', async () => {
   const fetchFn = async () => { throw new TypeError('Failed to fetch'); };
   await assert.rejects(syncNow({ fetchFn, id: newSyncId(), key: KEY, rev: 0, dirty: true,
     plan: emptyPlan() }), /Offline/);
+});
+
+// Scope #23: only a phone with the Sync link can change the plan, and a
+// replaced link stops working.
+test('a phone with the id but another key cannot overwrite the plan', async () => {
+  const fetchFn = server();
+  const id = newSyncId();
+  await syncNow({ fetchFn, id, key: KEY, rev: 0, dirty: true, plan: plan('A') });
+  await assert.rejects(syncNow({ fetchFn, id, key: newSyncKey(), rev: 1, dirty: true,
+    plan: plan('Evil') }), /doesn't match/);
+  const stored = await fetchFn.env.PLANS.get(id).storage.get('plan');
+  assert.equal(stored.rev, 1);
+  assert.doesNotMatch(JSON.stringify(stored), new RegExp(KEY));
+});
+
+test('stopping sharing an old link: the other phone is told the link was replaced', async () => {
+  const fetchFn = server();
+  const id = newSyncId();
+  await syncNow({ fetchFn, id, key: KEY, rev: 0, dirty: true, plan: plan('A') });
+  await stopSharing({ fetchFn, id, key: KEY });
+  await assert.rejects(syncNow({ fetchFn, id, key: KEY, rev: 1, dirty: false, plan: plan('A') }),
+    /replaced/);
+  await assert.rejects(syncNow({ fetchFn, id, key: KEY, rev: 1, dirty: true, plan: plan('B') }),
+    /replaced/);
+});
+
+test('stopping sharing needs the right key, and offline is an error', async () => {
+  const fetchFn = server();
+  const id = newSyncId();
+  await syncNow({ fetchFn, id, key: KEY, rev: 0, dirty: true, plan: plan('A') });
+  await assert.rejects(stopSharing({ fetchFn, id, key: newSyncKey() }), /doesn't match/);
+  const offline = async () => { throw new TypeError('Failed to fetch'); };
+  await assert.rejects(stopSharing({ fetchFn: offline, id, key: KEY }), /Offline/);
+});
+
+test('the status line says when it last synced and what is waiting', () => {
+  const now = Date.parse('2026-12-09T12:00:00Z');
+  const ago = (min) => new Date(now - min * 60_000).toISOString();
+  assert.equal(syncStatus({}, now), 'Not synced yet');
+  assert.equal(syncStatus({ syncedAt: ago(0.2) }, now), 'Synced just now');
+  assert.equal(syncStatus({ syncedAt: ago(2) }, now), 'Synced 2 min ago');
+  assert.equal(syncStatus({ syncedAt: ago(125) }, now), 'Synced 2 h ago');
+  assert.equal(syncStatus({ syncedAt: ago(3000) }, now), 'Synced 2 days ago');
+  assert.equal(syncStatus({ syncedAt: ago(2), waiting: 1 }, now), '1 change waiting');
+  assert.equal(syncStatus({ syncedAt: ago(2), waiting: 3, offline: true }, now),
+    'Offline, 3 changes waiting');
+  assert.equal(syncStatus({ syncedAt: ago(2), offline: true }, now), 'Offline');
+  assert.equal(syncStatus({ syncedAt: ago(2), error: 'Sync failed (500)' }, now), 'Sync failed (500)');
+});
+
+test('an offline error says so, for the status line', async () => {
+  const fetchFn = async () => { throw new TypeError('Failed to fetch'); };
+  const err = await syncNow({ fetchFn, id: newSyncId(), key: KEY, rev: 0, dirty: true,
+    plan: emptyPlan() }).catch((e) => e);
+  assert.equal(err.offline, true);
 });

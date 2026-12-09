@@ -55,13 +55,29 @@ async function decrypt(key, text) {
   }
 }
 
-async function send(fetchFn, url, init) {
-  try {
-    return await fetchFn(url, init);
-  } catch {
-    throw new Error('Offline: changes will sync when there is a connection.');
-  }
+// The write token proves to the server that a push comes from a phone with
+// the Sync link. It is derived from the key one way (HKDF), so the server,
+// which sees the token, still can't work out the key.
+async function writeToken(key) {
+  const raw = await crypto.subtle.importKey('raw', unb64(key), 'HKDF', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(),
+    info: new TextEncoder().encode('wedding-planner write token') }, raw, 256);
+  return b64(new Uint8Array(bits));
 }
+
+async function send(fetchFn, url, init) {
+  let res;
+  try {
+    res = await fetchFn(url, init);
+  } catch {
+    throw Object.assign(new Error('Offline: changes will sync when there is a connection.'),
+      { offline: true });
+  }
+  if (res.status === 403) throw new Error("This phone's sync link doesn't match the shared plan.");
+  return res;
+}
+
+const REPLACED = 'This sync link was replaced. Ask your partner for the new one, or stop sync.';
 
 import { mergePlans } from './plan.js';
 
@@ -84,8 +100,9 @@ export async function syncNow({ fetchFn = fetch, id, key, rev, dirty, plan, base
   const url = `sync/${id}`;
   const done = { previous: null, clashes: [], dirty: false };
   if (dirty) {
-    const res = await send(fetchFn, url, { method: 'PUT',
-      body: JSON.stringify({ baseRev: rev, data: await encrypt(key, plan) }) });
+    const res = await send(fetchFn, url, { method: 'PUT', body: JSON.stringify({
+      baseRev: rev, data: await encrypt(key, plan), token: await writeToken(key) }) });
+    if (res.status === 404) throw new Error(REPLACED);
     if (res.ok) return { rev: (await res.json()).rev, base: plan, plan: null, ...done };
     if (res.status !== 409) throw new Error(`Sync failed (${res.status})`);
     const saved = await res.json();
@@ -97,10 +114,33 @@ export async function syncNow({ fetchFn = fetch, id, key, rev, dirty, plan, base
       dirty: !sameContent(merged.plan, theirs) };
   }
   const res = await send(fetchFn, url);
-  if (res.status === 404) throw new Error('No shared plan at that sync link.');
+  if (res.status === 404) throw new Error(rev ? REPLACED : 'No shared plan at that sync link.');
   if (!res.ok) throw new Error(`Sync failed (${res.status})`);
   const saved = await res.json();
   if (saved.rev === rev) return { rev, base, plan: null, ...done };
   const theirs = await decrypt(key, saved.data);
   return { rev: saved.rev, base: theirs, plan: theirs, ...done };
+}
+
+// "New sync link" and "Stop sync": deletes the shared plan, so the old link
+// stops working on any phone that still has it.
+export async function stopSharing({ fetchFn = fetch, id, key }) {
+  const res = await send(fetchFn, `sync/${id}`, { method: 'DELETE',
+    body: JSON.stringify({ token: await writeToken(key) }) });
+  if (!res.ok && res.status !== 404) throw new Error(`Sync failed (${res.status})`);
+}
+
+// The status line in the menu. syncedAt: when the last round finished;
+// waiting: changes not yet pushed; offline or error: how the last round failed.
+export function syncStatus({ syncedAt, waiting = 0, offline = false, error = '' }, now = Date.now()) {
+  const changes = `${waiting} change${waiting === 1 ? '' : 's'} waiting`;
+  if (offline) return waiting ? `Offline, ${changes}` : 'Offline';
+  if (error) return error;
+  if (waiting) return changes;
+  if (!syncedAt) return 'Not synced yet';
+  const min = Math.floor((now - Date.parse(syncedAt)) / 60_000);
+  if (min < 1) return 'Synced just now';
+  if (min < 60) return `Synced ${min} min ago`;
+  if (min < 48 * 60) return `Synced ${Math.floor(min / 60)} h ago`;
+  return `Synced ${Math.floor(min / (24 * 60))} days ago`;
 }

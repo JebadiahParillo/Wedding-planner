@@ -114,7 +114,7 @@ flowchart LR
   sheet -- Escape --> closed["Sheet and menu close"]
 ```
 
-## Live sync (#21, #22)
+## Live sync (#21, #22, #23)
 
 Turn on sync on one phone, paste the **Sync link** into Join sync on the
 other. After that each phone syncs on every change, on open, on return to
@@ -134,12 +134,16 @@ flowchart TD
   round{"Changes to push?"} -- yes --> push["PUT /sync/id<br/>{ baseRev, encrypted plan }"]
   round -- no --> pull["GET /sync/id"] --> newer{"Newer revision?"}
   newer -- yes --> show
-  newer -- no --> done["Status: Synced at …"]
+  newer -- no --> done["Status: Synced 2 min ago"]
   push --> rev{"Durable Object:<br/>baseRev current?"}
   rev -- yes --> done
   rev -- "no (409): the other<br/>phone pushed first" --> merge["plan.js: mergePlans(base, mine, theirs)"]
   merge --> prev2[("This phone's plan<br/>to wp.previous")] --> merged["Show the merged plan;<br/>name any clash"] --> dirty
-  push -. offline .-> wait["Status: Offline;<br/>retry on open or reconnect"]
+  push -. offline .-> wait["Status: Offline, 3 changes waiting;<br/>retry on open or reconnect"]
+  push -. "wrong write token (403)" .-> refused["Status: this phone's link<br/>doesn't match"]
+  newlink["Menu: New sync link"] --> del["DELETE /sync/old-id<br/>with the write token"] --> on
+  stop["Menu: Stop sync on this phone"] --> off[("wp.sync removed;<br/>plan stays")]
+  pull -. "404: link replaced" .-> replaced["Status: ask your partner<br/>for the new link"]
 ```
 
 How `mergePlans` decides, per **Guest**, **Table**, **Seat** and **Category**,

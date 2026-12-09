@@ -47,8 +47,10 @@ flowchart LR
   `mergePlans(base, mine, theirs)` from `plan.js`, where base is the plan as
   both phones last agreed on it. No DOM and no storage; `main.js` keeps `wp.sync` and calls it.
 - **Cloudflare Worker** (`server/worker.js`): `/sync/<id>` goes to that
-  plan's Durable Object, which keeps `{ rev, data }` and refuses a push made
-  on an old revision; everything else is the app's files. `scripts/serve.js`
+  plan's Durable Object, which keeps `{ rev, data, tokenHash }`, refuses a
+  push made on an old revision, and refuses a push or delete without the
+  plan's write token (derived from the key, so only a phone with the
+  **Sync link** has it); everything else is the app's files. `scripts/serve.js`
   runs the same code locally with plans in memory.
 - **Service worker** (`sw.js`) and **GitHub Pages**: Pages serves the files
   once; the worker caches them so the home-screen app opens in airplane mode.
@@ -117,7 +119,7 @@ Where it lives, all in `localStorage` on the Pages origin:
 | --- | ----- |
 | `wp.plan` | the current plan, written after every change |
 | `wp.previous` | the plan as it was before the last "Open plan", "Join sync", or a sync that merged in the other phone's edits |
-| `wp.sync` | `{ id, key, rev, base, dirty }` while sync is on: the plan's id and key, the last revision seen, the plan at that revision (the base for a merge), and whether this phone has changes to push |
+| `wp.sync` | `{ id, key, rev, base, dirty, waiting, syncedAt }` while sync is on: the plan's id and key, the last revision seen, the plan at that revision (the base for a merge), whether this phone has changes to push and how many, and when it last synced |
 
 On the Worker, each plan's Durable Object stores `{ rev, data }`, where
 `data` is `base64url(iv).base64url(AES-GCM ciphertext)` of the plan JSON.
