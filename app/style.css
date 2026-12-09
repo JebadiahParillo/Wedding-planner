@@ -42,7 +42,7 @@ header { position: relative; }
 #menu[hidden] { display: none; }
 .rsvp, .choices { display: flex; flex-wrap: wrap; gap: .25rem 1rem; border: 0; padding: 0; margin: 0; }
 .rsvp legend, .choices legend { padding: 0; margin-bottom: .25rem; }
-.rsvp label, .choices label { flex-direction: row; align-items: center; }
+.sheet .rsvp label, .sheet .choices label { flex-direction: row; align-items: center; }
 .sheet select { font: inherit; font-size: 16px; padding: .4rem; }
 .add-row { display: flex; gap: .5rem; }
 .add-row input { flex: 1; font: inherit; font-size: 16px; padding: .4rem; }

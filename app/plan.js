@@ -9,6 +9,7 @@ export const RSVPS = ['invited', 'yes', 'no'];
 export const MAX_SEATS = 20;
 export const TABLE_STEP = 5; // grid cells between new tables
 export const SHAPES = ['round', 'long', 'square', 'head'];
+export const TURN_STEP = 45; // degrees; a table turns 0, 45, 90 or 135
 export const SEAT_RADIUS = 0.4; // grid cells
 const SEAT_GAP = 1; // grid cells between neighbouring seats' centres
 const SEAT_OUT = 0.5; // how far a seat's centre sits outside the table's edge
@@ -136,17 +137,20 @@ export function pasteIntoCategory(plan, text, categoryName, colours) {
 }
 
 // Opening an older plan or plan file fills in what newer versions added, so
-// nothing already entered changes: version 1 tables become round.
+// nothing already entered changes: version 1 tables become round and unturned.
 export function upgradePlan(plan) {
   const next = copy(plan);
   next.version = PLAN_VERSION;
-  for (const t of next.tables) t.shape ??= 'round';
+  for (const t of next.tables) {
+    t.shape ??= 'round';
+    t.turn ??= 0;
+  }
   return next;
 }
 
 export function addTable(plan, { name, x, y, seats = DEFAULT_SEATS }) {
   const next = copy(plan);
-  next.tables.push({ id: newId(), name, x, y, shape: 'round',
+  next.tables.push({ id: newId(), name, x, y, shape: 'round', turn: 0,
     seats: Array.from({ length: seats }, () => ({ guestId: null, backupId: null })) });
   return next;
 }
@@ -199,6 +203,20 @@ export function setShape(plan, tableId, shape) {
   return next;
 }
 
+// Each turn adds 45°; 180° looks the same as 0°, so it wraps round.
+export function turnTable(plan, tableId) {
+  const next = copy(plan);
+  const table = findTable(next, tableId);
+  table.turn = ((table.turn ?? 0) + TURN_STEP) % 180;
+  return next;
+}
+
+// A point turned clockwise on the floor plan (y points down), as SVG rotate() does.
+function turned({ x, y }, turn = 0) {
+  const a = (turn * Math.PI) / 180;
+  return { x: x * Math.cos(a) - y * Math.sin(a), y: x * Math.sin(a) + y * Math.cos(a) };
+}
+
 function ringRadius(count) {
   return count < 2 ? DEPTH : Math.max(DEPTH, SEAT_GAP / (2 * Math.sin(Math.PI / count)));
 }
@@ -216,8 +234,13 @@ export function tableTop(table) {
 // Where each seat sits, in grid cells from the table's centre, in seat order.
 // Round: evenly round the edge from the top, clockwise. Long: down both long
 // sides, facing pairs. Square: one per side in turn, clockwise from the top.
-// Head table: along the back side only, facing the room.
+// Head table: along the back side only, facing the room. A turned table's
+// seats turn with it, round its centre.
 export function seatSpots(table) {
+  return unturnedSpots(table).map((s) => turned(s, table.turn));
+}
+
+function unturnedSpots(table) {
   const n = table.seats.length;
   const top = tableTop(table);
   const out = top.height / 2 + SEAT_OUT;
@@ -240,8 +263,10 @@ export function seatSpots(table) {
 
 // A table's footprint with its seats, in grid cells, centred on (x, y).
 export function tableSize(table) {
-  const top = tableTop(table);
-  const reach = (k) => Math.max(top[k === 'x' ? 'width' : 'height'] / 2,
+  const { width: w, height: h } = tableTop(table);
+  const corners = table.shape === 'round' ? [{ x: w / 2, y: w / 2 }]
+    : [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => turned({ x: (a * w) / 2, y: (b * h) / 2 }, table.turn));
+  const reach = (k) => Math.max(...corners.map((c) => Math.abs(c[k])),
     ...seatSpots(table).map((s) => Math.abs(s[k]) + SEAT_RADIUS));
   return { width: 2 * reach('x'), height: 2 * reach('y') };
 }

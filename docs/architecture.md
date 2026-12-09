@@ -80,8 +80,9 @@ Plan      { version: 2, updatedAt, lastExportedAt,
             categories: [Category], guests: [Guest], tables: [Table] }
 Category  { id, name, colour }                       colour: "#rrggbb"
 Guest     { id, name, rsvp: "invited"|"yes"|"no", categoryId | null }
-Table     { id, name, x, y, shape, seats: [Seat] }   x, y: grid cells (centre); seat count = seats.length
-                                                     shape: "round"|"long"|"square"|"head"
+Table     { id, name, x, y, shape, turn, seats: [Seat] }
+                                 x, y: grid cells (centre); seat count = seats.length
+                                 shape: "round"|"long"|"square"|"head"; turn: 0|45|90|135
 Seat      { guestId | null, backupId | null }
 ```
 
@@ -98,7 +99,10 @@ Rules the plan module enforces (and tests):
   overlap; long: facing pairs down both sides, none on the ends; square:
   one per side in turn; head table: along the back only, facing the room),
   `tableTop` the table's own size and `tableSize` its footprint with seats.
-  Long and head tables grow longer with more seats. "Add table" puts a new
+  Long and head tables grow longer with more seats. A table turns in 45°
+  steps (180° looks like 0°, so it wraps); `seatSpots` and `tableSize` turn
+  with it, and main.js turns only the outline, so the labels stay upright.
+  Seats are still hit by `elementFromPoint`, so dropping needs no maths. "Add table" puts a new
   table where no footprint touches it; dragging may overlap tables.
 - Tables sit on whole grid cells. A table has 1 to 20 seats; more seats are
   added at the end, and fewer removes empty seats from the end, refusing
@@ -133,7 +137,7 @@ A **plan file** is `{ "format": "wedding-plan", "version": 2, "savedAt": …, "p
 Opening a file with a newer version, or that isn't a plan file, is refused
 with a message and changes nothing. `upgradePlan` brings an older plan up to
 date when it is opened, loaded from `wp.plan` or restored: a version 1 table
-becomes round, and nothing else changes. An app still on version 1 refuses a
+becomes round and unturned, and nothing else changes. An app still on version 1 refuses a
 version 2 file and says to update the app.
 
 ## Outside services

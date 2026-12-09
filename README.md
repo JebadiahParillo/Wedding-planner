@@ -30,7 +30,7 @@ with scopes #8 to #12. What works:
 - Tables: "Add table" opens Edit table (name, Seats, Shape, who sits where,
   a Backup guest per Seat, delete). Shapes: round, long, square and head
   table; changing shape keeps every Guest in their Seat, and plans from
-  before shapes open with round Tables. Drag a Table to move it; it snaps to a grid.
+  before shapes open with round Tables. "Turn" turns a Table 45° a tap. Drag a Table to move it; it snaps to a grid.
   20 Tables fit on a phone screen.
 - Seating by drag: onto a Seat, onto a Table (first empty Seat), between
   Tables (onto a taken Seat swaps), or off every Table to unseat.

@@ -6,7 +6,7 @@ import {
   renameTable, setSeatCount, deleteTable, nextTableSpot, TABLE_STEP,
   addGuest, renameGuest, setCategory, setRsvp, deleteGuest, renameCategory, recolourCategory,
   deleteCategory, peopleList, guestTable, shownGuest, tableFlagged, backupChoices, setBackup,
-  restorePrevious, pasteIntoCategory, upgradePlan, setShape, seatSpots, tableTop, tableSize,
+  restorePrevious, pasteIntoCategory, upgradePlan, setShape, seatSpots, tableTop, tableSize, turnTable,
   SEAT_RADIUS,
 } from './plan.js';
 import { newSyncId, newSyncKey, syncLink, parseSyncLink, syncNow } from './sync.js';
@@ -87,12 +87,14 @@ function fitFloor(floor) {
   floor.setAttribute('viewBox', `${x0} ${y0} ${x1 - x0} ${y1 - y0}`);
 }
 
-// A round table is a circle; the other shapes are rectangles.
+// A round table is a circle; the other shapes are rectangles, turned with
+// the table. Only the outline turns (its seats come from seatSpots already
+// turned), so the name and counts stay upright.
 function tableOutline(table) {
   const { width, height } = tableTop(table);
   if (table.shape === 'round') return svg('circle', { r: (width / 2) * CELL, class: 'table' });
   return svg('rect', { x: (-width / 2) * CELL, y: (-height / 2) * CELL, width: width * CELL,
-    height: height * CELL, rx: 0.3, class: 'table' });
+    height: height * CELL, rx: 0.3, class: 'table', transform: `rotate(${table.turn})` });
 }
 
 function render() {
@@ -104,6 +106,7 @@ function render() {
     const g = svg('g', { transform: `translate(${table.x * CELL + PAD} ${table.y * CELL + PAD})` });
     g.dataset.tableId = table.id;
     g.dataset.shape = table.shape;
+    g.dataset.turn = table.turn;
     g.setAttribute('tabindex', '0');
     g.append(tableOutline(table));
     const spots = seatSpots(table);
@@ -306,6 +309,7 @@ function openTableSheet(tableId) {
   $('table-name').value = table.name;
   $('table-seats').value = table.seats.length;
   for (const radio of document.querySelectorAll('input[name=shape]')) radio.checked = radio.value === table.shape;
+  showTurn(table);
   renderSeatList(tableId);
   $('table-sheet').hidden = false;
 }
@@ -342,6 +346,13 @@ $('table-sheet').addEventListener('submit', (event) => {
   const shape = document.querySelector('input[name=shape]:checked').value;
   attempt(() => setShape(setSeatCount(renameTable(plan, editingTable, $('table-name').value),
     editingTable, Number($('table-seats').value)), editingTable, shape));
+});
+function showTurn(table) {
+  $('table-turn').textContent = `Turn ↻ (now ${table.turn}°)`;
+}
+$('table-turn').addEventListener('click', () => {
+  attempt(() => turnTable(plan, editingTable));
+  showTurn(plan.tables.find((t) => t.id === editingTable));
 });
 $('table-delete').addEventListener('click', () => {
   $('table-sheet').hidden = true;

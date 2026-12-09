@@ -51,13 +51,14 @@ flowchart TD
   seatat & seatg & unseat & snap --> save[("Autosave to wp.plan")]
 ```
 
-## Setting up Tables (#9, shapes #16)
+## Setting up Tables (#9, shapes #16, turning #17)
 
 ```mermaid
 flowchart TD
   add([Add table]) --> spot["plan.js: nextTableSpot<br/>first spot in rows of four<br/>that no Table's footprint touches"] --> addt["plan.js: addTable (round, 8 Seats)"] --> sheet
   tap([Tap a Table]) --> sheet["Edit table sheet<br/>name, Seats, Shape, who sits where"]
   sheet -- Done --> rules["plan.js: renameTable, setSeatCount, setShape<br/>more Seats: added at the end<br/>fewer: only empty Seats from the end, else a message<br/>Shape: every Guest keeps their Seat"]
+  sheet -- "Turn ↻" --> turn["plan.js: turnTable<br/>+45°, 180° wraps to 0°<br/>Seats turn with the Table, labels stay upright"] --> save
   sheet -- "Delete table" --> del["plan.js: deleteTable<br/>its Guests become Unseated"]
   rules & del --> save[("Autosave to wp.plan")] --> draw["main.js draws each Table<br/>from plan.js: tableTop, seatSpots"] --> fit["Floor plan viewBox grows to fit<br/>every Table's footprint (tableSize)"]
 ```
