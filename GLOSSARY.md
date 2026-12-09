@@ -67,6 +67,10 @@ _Avoid_: project, wedding, file, document
 A **Plan** saved as a file to send to the other phone.
 _Avoid_: backup, export, save
 
+**Sync link**:
+The link that joins a phone to the **Couple**'s shared **Plan**; it holds the key, so anyone with it can see and change the **Plan**.
+_Avoid_: invite, share link, code
+
 **Previous plan**:
 The **Plan** as it was before the last **Plan file** replaced it, kept so it can be restored.
 _Avoid_: backup, undo

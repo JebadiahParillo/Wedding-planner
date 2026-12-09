@@ -95,7 +95,9 @@ allows only its own origin, which now includes the sync endpoint.
    thinnest end-to-end sync: Worker + Durable Object, push and pull a whole
    unencrypted test plan with the revision check, deployed on a
    `workers.dev` preview address. Done check: an e2e with two browser
-   contexts, a change in one shows up in the other.
+   contexts, a change in one shows up in the other. (Built with the
+   encryption and a bare Turn on / Join sync from scope 3 pulled in, so no
+   guest name ever reaches the server unencrypted.)
 2. **Merge.** `mergePlans` and the reapplied rules in `plan.js`, with the
    clash message. This is where wrong behaviour would cost a guest list, so
    it gets the most unit tests: both phones seat the same **Guest** in

@@ -33,7 +33,7 @@ export default defineConfig({
   },
   projects,
   webServer: {
-    command: 'python3 -m http.server 4173 -d app',
+    command: 'node scripts/serve.js 4173',
     url: 'http://localhost:4173/',
     reuseExistingServer: !process.env.CI,
     stdout: 'ignore',

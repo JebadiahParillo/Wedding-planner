@@ -31,7 +31,11 @@
       <input type="file" id="open-file" accept=".json,application/json" hidden>
       <button type="button" id="categories-open">Categories</button>
       <button type="button" id="restore" hidden>Restore previous plan</button>
+      <button type="button" id="sync-on">Turn on sync</button>
+      <button type="button" id="sync-join">Join sync</button>
+      <button type="button" id="sync-show" hidden>Sync link</button>
       <p id="last-shared"></p>
+      <p id="sync-status" hidden></p>
     </div>
   </header>
 
@@ -118,5 +122,27 @@
       <button type="button" id="replace-ok">Replace my plan</button>
     </div>
   </div>
+
+  <div id="sync-sheet" class="sheet" aria-labelledby="sync-title" hidden>
+    <h2 id="sync-title">Sync link</h2>
+    <p>Open the menu on the other phone, tap Join sync and paste this link.
+      Anyone with it can see and change the plan, so only send it to each other.</p>
+    <input id="sync-link" aria-label="Sync link" readonly>
+    <div class="actions">
+      <button type="button" id="sync-share">Share link</button>
+      <button type="button" id="sync-copy">Copy</button>
+      <button type="button" id="sync-done">Done</button>
+    </div>
+  </div>
+
+  <form id="join-sheet" class="sheet" aria-labelledby="join-title" hidden>
+    <h2 id="join-title">Join sync</h2>
+    <label>Paste the sync link <input id="join-link" autocomplete="off"></label>
+    <p>The plan on this phone is replaced by the shared one and kept as the previous plan.</p>
+    <div class="actions">
+      <button type="button" id="join-cancel">Cancel</button>
+      <button type="submit">Join</button>
+    </div>
+  </form>
 </body>
 </html>
