@@ -3,7 +3,7 @@ summary: Pitch for the Wedding Planner MVP, guest list plus table seating on one
 ---
 # Pitch: Seating plan MVP
 
-- Appetite: small batch, 2 weeks (the brief allows 2–4; this is the fixed limit, not an estimate). Jeb agreed for now, but time is the wrong unit for AI-built software; see [ai-workflow#10](https://github.com/JebadiahParillo/ai-workflow/issues/10)
+- Appetite: one day, 2026-12-09 (set at the bet; shaped at 2 weeks, the brief allowed 2–4). Time is the wrong unit for AI-built software; see [ai-workflow#10](https://github.com/JebadiahParillo/ai-workflow/issues/10)
 - Shaped by: Jeb with Claude, 2026-12-09
 - Tracker: none yet; set up at `/setup-repo` in phase 4
 - Brief: [docs/brief.md](../brief.md)
@@ -127,3 +127,15 @@ table, so a declined guest is visible on the floor plan.
 - A plan shared from her phone opens on Jeb's with "Open plan", and back
   again, without losing anything.
 - `scripts/check` and CI green on `main` (from phase 4).
+
+## Bet
+
+- Decision: bet, 2026-12-09, by Jeb.
+- Cycle: 2026-12-09, one day, starting now. Covers phases 3–5
+  (architecture, repo setup, MVP build).
+- Circuit breaker: not built and tested on Jeb's iPhone by the end of
+  2026-12-09 → it stops and goes back to shaping; no extension.
+- Spikes first, on Jeb's iPhone: drag-to-seat, and 20 tables legible
+  without zoom (fallbacks above).
+- Recorded here because there's no tracker yet (set up at `/setup-repo`).
+- Next: phase 3, `/new-app architecture`.
