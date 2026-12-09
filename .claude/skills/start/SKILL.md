@@ -13,7 +13,7 @@ description: Start any new piece of work. Picks the track (small feature, big fe
    - **Software only, or hardware too?** Hardware means a printed or
      machined part, a PCB, or firmware on a board.
    When unsure between small and big, pick small and say so; it escalates
-   to big at its first checkpoint if it outgrows a day.
+   to big if it outgrows one session or one area.
 2. Read only the matching page:
    - Small feature: `${CLAUDE_SKILL_DIR}/tracks/small-feature.md`
    - Big feature: `${CLAUDE_SKILL_DIR}/tracks/big-feature.md`

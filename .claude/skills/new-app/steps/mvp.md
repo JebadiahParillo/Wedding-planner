@@ -1,6 +1,7 @@
 # MVP in scopes
 
-Start from the bet pitch and `docs/architecture.md`. Same rules as the
+Start from the bet pitch (or the brief, if shaping was skipped) and
+`docs/architecture.md`. Same rules as the
 big-feature track's build step; this page adds what's different for a new
 app.
 
@@ -15,9 +16,10 @@ app.
 4. **Each scope ends** with `scripts/check` green, the reviewer pass, its
    docs and flow charts updated (`/ship`'s docs step), and the change
    deployed to staging.
-5. **Weekly** `/shape hill`. A scope that hasn't moved in a week is a
-   rabbit hole: cut it or reshape it. At the appetite, the circuit breaker
-   applies; whatever is done is what ships.
+5. **After each scope**, `/shape hill` (skip it for 3 scopes or fewer; the
+   PR list is enough). A scope still uphill after two sessions is a rabbit
+   hole: cut it or reshape it. When the budget is spent or the breaker
+   trips, whatever is done is what ships.
 6. **Use it yourself** on staging before ship: run the success measure from
    the brief by hand. File what breaks through `/bug-hunt`.
 

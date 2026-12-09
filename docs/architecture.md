@@ -113,7 +113,7 @@ No APIs, keys or accounts. The design leans on the platform and the host.
 ## Seams and the done check
 
 - **Plan module**: its exported functions are the seam. Unit tests with
-  `node --test tests/` call them with plain objects; this is where the rules
+  `node --test 'tests/*.test.js'` call them with plain objects; this is where the rules
   above are proved, including file round trip and version refusal.
 - **App page**: the page itself, driven by Playwright WebKit as an iPhone
   (touch, 390×664). Storage and the share sheet are the only things stubbed:
@@ -127,7 +127,7 @@ No APIs, keys or accounts. The design leans on the platform and the host.
   and reloads. Command (phase 4 wraps it in `scripts/check`):
 
   ```
-  node --test tests/ && npx playwright test
+  node --test 'tests/*.test.js' && npx playwright test
   ```
 
 - **Not provable in CI**: drag feel on a real finger, 20 tables legible,
