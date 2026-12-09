@@ -16,8 +16,23 @@ self.addEventListener('activate', (event) => {
     .then(() => self.clients.claim()));
 });
 
+// Network first, so an online phone always gets the newest deploy (and the
+// copy in the cache is refreshed); the cache answers only when offline.
+// Only the app's own files: anything else (such as /sync/) goes straight
+// to the network.
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-  event.respondWith(caches.match(event.request, { ignoreSearch: true })
-    .then((hit) => hit || fetch(event.request)));
+  const url = new URL(event.request.url);
+  const scope = new URL(self.registration.scope);
+  const path = url.pathname.slice(scope.pathname.length) || './';
+  if (url.origin !== scope.origin || !FILES.includes(path === '' ? './' : path)) return;
+  event.respondWith(fetch(event.request)
+    .then((response) => {
+      if (response.ok) {
+        const copy = response.clone();
+        caches.open(CACHE).then((c) => c.put(event.request, copy));
+      }
+      return response;
+    })
+    .catch(() => caches.match(event.request, { ignoreSearch: true })));
 });

@@ -40,7 +40,9 @@ lands on decides the rule in `plan.js`.
 ```mermaid
 flowchart TD
   press([Press]) --> what{"What was pressed?"}
-  what -- "name chip in People panel" --> guest["Drag a Guest<br/>(ghost chip follows the finger)"]
+  what -- "name chip in People panel" --> dir{"Finger moves<br/>sideways or up/down?"}
+  dir -- "up/down (touch)" --> scroll["People panel scrolls; no drag"]
+  dir -- "sideways, or a mouse" --> guest["Drag a Guest<br/>(ghost chip follows the finger)"]
   what -- "Seat holding a Guest" --> guest
   what -- "Table body" --> table["Drag the Table"] --> snap["plan.js: moveTable<br/>snaps to whole grid cells"]
   guest --> drop{"Lifted over?"}
