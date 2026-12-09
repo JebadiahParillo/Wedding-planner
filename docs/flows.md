@@ -50,3 +50,14 @@ flowchart TD
   drop -- "anywhere else, from the panel" --> nothing["Nothing changes"]
   seatat & seatg & unseat & snap --> save[("Autosave to wp.plan")]
 ```
+
+## Setting up Tables (#9)
+
+```mermaid
+flowchart TD
+  add([Add table]) --> spot["plan.js: nextTableSpot<br/>first free spot, rows of four"] --> addt["plan.js: addTable (8 Seats)"] --> sheet
+  tap([Tap a Table]) --> sheet["Edit table sheet<br/>name, Seats, who sits where"]
+  sheet -- Done --> rules["plan.js: renameTable, setSeatCount<br/>more Seats: added at the end<br/>fewer: only empty Seats from the end, else a message"]
+  sheet -- "Delete table" --> del["plan.js: deleteTable<br/>its Guests become Unseated"]
+  rules & del --> save[("Autosave to wp.plan")] --> fit["Floor plan viewBox grows to fit<br/>the furthest Table"]
+```

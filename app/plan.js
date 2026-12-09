@@ -5,6 +5,9 @@
 export const PLAN_VERSION = 1;
 export const FILE_FORMAT = 'wedding-plan';
 export const DEFAULT_SEATS = 8;
+export const MAX_SEATS = 20;
+export const TABLE_STEP = 5; // grid cells between new tables
+const TABLES_PER_ROW = 4;
 
 function newId() {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -40,6 +43,58 @@ export function addTable(plan, { name, x, y, seats = DEFAULT_SEATS }) {
   next.tables.push({ id: newId(), name, x, y,
     seats: Array.from({ length: seats }, () => ({ guestId: null, backupId: null })) });
   return next;
+}
+
+function findTable(plan, tableId) {
+  const table = plan.tables.find((t) => t.id === tableId);
+  if (!table) throw new Error('No such table');
+  return table;
+}
+
+export function renameTable(plan, tableId, name) {
+  const next = copy(plan);
+  const trimmed = name.trim();
+  if (!trimmed) throw new Error('A table needs a name');
+  findTable(next, tableId).name = trimmed;
+  return next;
+}
+
+// More seats are added at the end; fewer removes empty seats from the end,
+// and refuses while a guest sits in one of them.
+export function setSeatCount(plan, tableId, count) {
+  if (!Number.isInteger(count) || count < 1 || count > MAX_SEATS) {
+    throw new Error(`A table has 1 to ${MAX_SEATS} seats`);
+  }
+  const next = copy(plan);
+  const table = findTable(next, tableId);
+  const removed = table.seats.slice(count).filter((s) => s.guestId);
+  if (removed.length) {
+    const names = removed.map((s) => next.guests.find((g) => g.id === s.guestId)?.name).join(', ');
+    throw new Error(`Move ${names} to another seat first`);
+  }
+  table.seats = table.seats.slice(0, count);
+  while (table.seats.length < count) table.seats.push({ guestId: null, backupId: null });
+  return next;
+}
+
+// Its guests go back to unseated, since seating lives only on seats.
+export function deleteTable(plan, tableId) {
+  const next = copy(plan);
+  findTable(next, tableId);
+  next.tables = next.tables.filter((t) => t.id !== tableId);
+  return next;
+}
+
+// Where "Add table" puts a new table: the first spot, in rows of four, that
+// no table is already near.
+export function nextTableSpot(plan) {
+  const near = (x, y) => plan.tables.some((t) =>
+    Math.abs(t.x - x) < TABLE_STEP && Math.abs(t.y - y) < TABLE_STEP);
+  for (let i = 0; ; i++) {
+    const x = (i % TABLES_PER_ROW) * TABLE_STEP;
+    const y = Math.floor(i / TABLES_PER_ROW) * TABLE_STEP;
+    if (!near(x, y)) return { x, y };
+  }
 }
 
 // Dropping a guest on a table: first empty seat; they leave any other seat.

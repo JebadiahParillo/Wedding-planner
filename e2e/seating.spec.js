@@ -1,12 +1,12 @@
 // Scope #8: seat, move and unseat Guests by drag; move Tables.
 import { test, expect } from '@playwright/test';
-import { dragTo, pasteGuests, panel, tables, seat, expectSeat } from './helpers.js';
+import { dragTo, pasteGuests, panel, tables, seat, expectSeat, addTable } from './helpers.js';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('./');
   await pasteGuests(page, 'Ann\nBob\nCat');
-  await page.getByRole('button', { name: 'Add table' }).click();
-  await page.getByRole('button', { name: 'Add table' }).click();
+  await addTable(page);
+  await addTable(page);
 });
 
 test('drag a name onto a chosen seat, to another table, and off again', async ({ page }) => {

@@ -29,3 +29,9 @@ export async function expectSeat(page, table, index, name) {
   await expect(seat(page, table, index)).toHaveAttribute('aria-label',
     `Seat ${index + 1}: ${name || 'empty'}`);
 }
+
+// "Add table" opens its Edit table sheet; Done keeps the defaults.
+export async function addTable(page) {
+  await page.getByRole('button', { name: 'Add table' }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+}

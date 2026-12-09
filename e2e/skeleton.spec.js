@@ -1,6 +1,7 @@
 // The walking skeleton: one trip through every part of the app, as in
 // docs/architecture.md "Seams and the done check".
 import { test, expect } from '@playwright/test';
+import { addTable } from './helpers.js';
 
 // The share sheet is the one thing stubbed: catch the file instead.
 test.beforeEach(async ({ page }) => {
@@ -35,7 +36,7 @@ test('paste, seat, persist, share and open a plan', async ({ page, context }) =>
   await expect(panel.getByRole('listitem')).toHaveText(['Ann', 'Bob', 'Cat']);
 
   // Add a table and drag a guest onto it.
-  await page.getByRole('button', { name: 'Add table' }).click();
+  await addTable(page);
   const table = page.locator('[data-table-id]').first();
   await expect(table).toContainText('0/8 · 0/8');
   await dragTo(page, panel.getByText('Ann'), table);
@@ -70,7 +71,7 @@ async function seatOneGuest(page) {
   await page.getByRole('button', { name: 'Paste list' }).click();
   await page.getByLabel('Names, one per line').fill('Ann');
   await page.getByRole('button', { name: 'Add guests' }).click();
-  await page.getByRole('button', { name: 'Add table' }).click();
+  await addTable(page);
   await dragTo(page, page.getByRole('region', { name: 'People' }).getByText('Ann'),
     page.locator('[data-table-id]').first());
   await expect(page.locator('[data-table-id]').first()).toContainText('0/8 · 1/8');
@@ -105,7 +106,7 @@ test('opens offline once the service worker has the app @chromium', async ({ pag
 
 test('a file that is not a plan file is refused and changes nothing', async ({ page }) => {
   await page.goto('./');
-  await page.getByRole('button', { name: 'Add table' }).click();
+  await addTable(page);
   await page.getByLabel('Open plan').setInputFiles({
     name: 'notes.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}'),
   });

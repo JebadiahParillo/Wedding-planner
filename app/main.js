@@ -3,6 +3,7 @@
 import {
   emptyPlan, addCategory, pasteGuests, addTable, seatGuest, tableCounts,
   unseatedGuests, toPlanFile, fromPlanFile, seatAt, unseatGuest, moveTable, guestColour,
+  renameTable, setSeatCount, deleteTable, nextTableSpot, TABLE_STEP,
 } from './plan.js';
 
 const PLAN_KEY = 'wp.plan';
@@ -42,7 +43,8 @@ function say(text) {
 // --- drawing -------------------------------------------------------------
 
 const CELL = 2; // floor plan units per grid cell
-const PAD = 6; // room around the tables
+const PAD = 5; // room around a table's centre for its seats
+const MIN_COLUMNS = 4; // the floor plan is never narrower than a row of tables
 const guestName = (id) => plan.guests.find((g) => g.id === id)?.name;
 
 function svg(tag, attrs = {}) {
@@ -51,15 +53,24 @@ function svg(tag, attrs = {}) {
   return el;
 }
 
+// The viewBox grows to fit the furthest table, so every table stays on screen.
+function fitFloor(floor) {
+  const span = (TABLE_STEP * CELL) * (MIN_COLUMNS - 1) + 2 * PAD;
+  const width = Math.max(span, ...plan.tables.map((t) => t.x * CELL + 2 * PAD));
+  const height = Math.max(span, ...plan.tables.map((t) => t.y * CELL + 2 * PAD));
+  floor.setAttribute('viewBox', `0 0 ${width} ${height}`);
+}
+
 function render() {
   const floor = $('floor');
   floor.replaceChildren();
+  fitFloor(floor);
   for (const table of plan.tables) {
     const { confirmed, invited, seats } = tableCounts(plan, table);
     const g = svg('g', { transform: `translate(${table.x * CELL + PAD} ${table.y * CELL + PAD})` });
     g.dataset.tableId = table.id;
-    g.append(svg('circle', { r: 4, class: 'table' }));
-    for (const [text, dy] of [[table.name, -0.6], [`${confirmed}/${seats} · ${invited}/${seats}`, 1.4]]) {
+    g.append(svg('circle', { r: 3, class: 'table' }));
+    for (const [text, dy] of [[table.name, -0.3], [`${confirmed}/${seats} · ${invited}/${seats}`, 1.3]]) {
       const label = svg('text', { y: dy });
       label.textContent = text;
       g.append(label);
@@ -68,7 +79,7 @@ function render() {
       const angle = (2 * Math.PI * i) / seats - Math.PI / 2;
       const name = guestName(seat.guestId);
       const dot = svg('circle', {
-        cx: (5.2 * Math.cos(angle)).toFixed(2), cy: (5.2 * Math.sin(angle)).toFixed(2), r: 1,
+        cx: (4 * Math.cos(angle)).toFixed(2), cy: (4 * Math.sin(angle)).toFixed(2), r: 0.8,
         class: name ? 'seat taken' : 'seat', 'aria-label': `Seat ${i + 1}: ${name || 'empty'}`,
       });
       dot.dataset.seatIndex = i;
@@ -171,6 +182,7 @@ function dragTable(event, tableEl) {
     onMove(e, dx, dy) {
       tableEl.setAttribute('transform', `translate(${base[0] + dx * scale} ${base[1] + dy * scale})`);
     },
+    onTap: () => openTableSheet(table.id),
     onDrop(e, dx, dy) {
       if (!e) return render();
       return attempt(() => moveTable(plan, table.id, table.x + (dx * scale) / CELL,
@@ -210,8 +222,38 @@ $('paste-sheet').addEventListener('submit', (event) => {
 });
 
 $('add-table').addEventListener('click', () => {
-  const n = plan.tables.length;
-  change(addTable(plan, { name: `Table ${n + 1}`, x: (n % 3) * 7, y: Math.floor(n / 3) * 7 }));
+  change(addTable(plan, { name: `Table ${plan.tables.length + 1}`, ...nextTableSpot(plan) }));
+  openTableSheet(plan.tables.at(-1).id);
+});
+
+// --- Edit table sheet ------------------------------------------------------
+
+let editingTable = null;
+
+function openTableSheet(tableId) {
+  const table = plan.tables.find((t) => t.id === tableId);
+  editingTable = tableId;
+  $('table-name').value = table.name;
+  $('table-seats').value = table.seats.length;
+  const list = $('table-seat-list');
+  list.replaceChildren();
+  table.seats.forEach((seat, i) => {
+    const li = document.createElement('li');
+    li.textContent = `Seat ${i + 1}: ${guestName(seat.guestId) || 'empty'}`;
+    list.append(li);
+  });
+  $('table-sheet').hidden = false;
+}
+
+$('table-sheet').addEventListener('submit', (event) => {
+  event.preventDefault();
+  $('table-sheet').hidden = true;
+  attempt(() => setSeatCount(renameTable(plan, editingTable, $('table-name').value),
+    editingTable, Number($('table-seats').value)));
+});
+$('table-delete').addEventListener('click', () => {
+  $('table-sheet').hidden = true;
+  attempt(() => deleteTable(plan, editingTable));
 });
 
 $('share').addEventListener('click', async () => {

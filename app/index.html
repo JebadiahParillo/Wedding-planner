@@ -48,6 +48,17 @@
     </div>
   </form>
 
+  <form id="table-sheet" class="sheet" aria-labelledby="table-title" hidden>
+    <h2 id="table-title">Edit table</h2>
+    <label>Name <input id="table-name" autocomplete="off" required></label>
+    <label>Seats <input id="table-seats" type="number" inputmode="numeric" min="1" max="20" required></label>
+    <ul id="table-seat-list" class="seat-list"></ul>
+    <div class="actions">
+      <button type="button" id="table-delete" class="danger">Delete table</button>
+      <button type="submit">Done</button>
+    </div>
+  </form>
+
   <div id="replace-sheet" class="sheet" hidden>
     <h2>Replace your plan?</h2>
     <p>The plan on this phone is kept as the previous plan.</p>
