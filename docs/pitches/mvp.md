@@ -44,7 +44,8 @@ beside it. Data stays on the phone.
     (a backup is kept)" → [Floor plan]
 
 [People panel]  (side panel, ◁ collapses it)
-  unseated guests as name chips; filter: unseated | all | no RSVP yet
+  unseated guests as name chips, coloured by category;
+  filter: unseated | all | no RSVP yet, and by category
   - "+ Guest" → type a name;  "Paste list" → one name per line
   - tap a name → [Guest]
 
@@ -53,8 +54,17 @@ beside it. Data stays on the phone.
   - set backup for a seat;  "Delete table" → its guests go back to unseated
 
 [Guest]
-  name, RSVP (invited | yes | no), table or "unseated"; delete
+  name, category, RSVP (invited | yes | no), table or "unseated"; delete
+
+[Categories]  (from the menu)
+  the couple's own list, e.g. "Her family", "His friends", "Work";
+  each has a name and a colour
+  - add, rename, recolour, delete (its guests become uncategorised)
 ```
+
+Each guest has one category (added 2026-12-09 by Jeb). Seated guests show
+their category colour on the floor plan, so a table's mix is visible at a
+glance, and "Paste list" can paste straight into one category.
 
 A seat whose guest says **no** shows its backup instead and flags the
 table, so a declined guest is visible on the floor plan.
@@ -97,6 +107,8 @@ table, so a declined guest is visible on the floor plan.
 - **Typing 150 names on a phone** → patched with "Paste list".
 - **Two phones editing at once** → cut. Opening a file replaces the whole
   plan after asking and keeps the old one as a backup; no merging.
+- **One category or several per guest** → patched: one, as a colour and a
+  filter. Tags (several per guest) are cut for v1.
 - **Same name twice** (two Sams) → patched: guests have their own IDs; names
   needn't be unique.
 - **File format changing later** → patched: the file carries a version
@@ -115,6 +127,7 @@ table, so a declined guest is visible on the floor plan.
 - Live sync or merging between phones.
 - Drawing the venue: room shapes, walls, dance floor (zoom only if the spike needs it).
 - Couples, households or plus-one grouping, meal choices, notes per guest.
+- More than one category per guest (tags).
 - Rectangle or custom table shapes (round only, as sketched).
 - A native App Store app.
 
@@ -122,8 +135,8 @@ table, so a declined guest is visible on the floor plan.
 
 - Live on GitHub Pages and added to her iPhone home screen; opens full
   screen and works in airplane mode.
-- She enters the real guest list (pasted), makes the tables, seats
-  everyone, marks RSVPs, and the counts and backups show correctly.
+- She enters the real guest list (pasted), puts guests in categories,
+  makes the tables, seats everyone, marks RSVPs, and the counts and backups show correctly.
 - A plan shared from her phone opens on Jeb's with "Open plan", and back
   again, without losing anything.
 - `scripts/check` and CI green on `main` (from phase 4).
