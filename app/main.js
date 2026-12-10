@@ -6,7 +6,10 @@ import {
   renameTable, setSeatCount, deleteTable, nextTableSpot, TABLE_STEP,
   addGuest, renameGuest, setCategory, setRsvp, deleteGuest, renameCategory, recolourCategory,
   deleteCategory, peopleList, guestTable, shownGuest, tableFlagged, backupChoices, setBackup,
-  restorePrevious, pasteIntoCategory, mergePlans, guestSummary,
+  restorePrevious, pasteIntoCategory, upgradePlan, mergePlans, guestSummary, setShape, seatSpots,
+  tableTop, tableSize, turnTable,
+  addRoomFeature, moveRoomFeature, editRoomFeature, deleteRoomFeature,
+  SEAT_RADIUS,
 } from './plan.js';
 import {
   newSyncId, newSyncKey, syncLink, parseSyncLink, syncNow, stopSharing, syncStatus, watchPlan,
@@ -28,7 +31,8 @@ let pendingFile = null;
 
 function load() {
   try {
-    return JSON.parse(localStorage.getItem(PLAN_KEY)) || emptyPlan();
+    const saved = JSON.parse(localStorage.getItem(PLAN_KEY));
+    return saved ? upgradePlan(saved) : emptyPlan();
   } catch {
     return emptyPlan();
   }
@@ -66,6 +70,7 @@ function say(text) {
 const CELL = 2; // floor plan units per grid cell
 const PAD = 9; // room around a table's centre for its seats and names
 const MIN_COLUMNS = 4; // the floor plan is never narrower than a row of tables
+const EDGE = 0.4; // floor plan units kept clear round the outermost seats, for their outline
 const guestName = (id) => plan.guests.find((g) => g.id === id)?.name;
 
 function svg(tag, attrs = {}) {
@@ -74,19 +79,41 @@ function svg(tag, attrs = {}) {
   return el;
 }
 
-// The viewBox grows to fit the furthest table, so every table stays on screen.
+// The viewBox grows to fit every table with its seats and every room
+// feature, so all stay on screen.
 function fitFloor(floor) {
   const span = (TABLE_STEP * CELL) * (MIN_COLUMNS - 1) + 2 * PAD;
-  const width = Math.max(span, ...plan.tables.map((t) => t.x * CELL + 2 * PAD));
-  const height = Math.max(span, ...plan.tables.map((t) => t.y * CELL + 2 * PAD));
-  floor.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  const box = (x, y, width, height) => ({ left: x * CELL + PAD - EDGE, top: y * CELL + PAD - EDGE,
+    right: (x + width) * CELL + PAD + EDGE, bottom: (y + height) * CELL + PAD + EDGE });
+  const edges = [...plan.tables.map((t) => {
+    const { width, height } = tableSize(t);
+    const names = 2.5;
+    return box(t.x - width / 2 - names, t.y - height / 2 - names,
+      width + 2 * names, height + 2 * names);
+  }), ...plan.roomFeatures.map((f) => box(f.x, f.y, f.width, f.height))];
+  const x0 = Math.min(0, ...edges.map((e) => e.left));
+  const y0 = Math.min(0, ...edges.map((e) => e.top));
+  const x1 = Math.max(span, ...edges.map((e) => e.right));
+  const y1 = Math.max(span, ...edges.map((e) => e.bottom));
+  floor.setAttribute('viewBox', `${x0} ${y0} ${x1 - x0} ${y1 - y0}`);
+}
+
+// A round table is a circle; the other shapes are rectangles, turned with
+// the table. Only the outline turns (its seats come from seatSpots already
+// turned), so the name and counts stay upright.
+function tableOutline(table) {
+  const { width, height } = tableTop(table);
+  if (table.shape === 'round') return svg('circle', { r: (width / 2) * CELL, class: 'table' });
+  return svg('rect', { x: (-width / 2) * CELL, y: (-height / 2) * CELL, width: width * CELL,
+    height: height * CELL, rx: 0.3, class: 'table', transform: `rotate(${table.turn})` });
 }
 
 // A guest's name just outside their seat, reading away from the table.
-function seatName(name, angle) {
+function seatName(name, spot) {
+  const angle = Math.atan2(spot.y, spot.x);
   const cos = Math.cos(angle);
   const text = svg('text', {
-    x: (5 * cos).toFixed(2), y: (5 * Math.sin(angle) + 0.25).toFixed(2), class: 'name',
+    x: (spot.x * CELL + cos).toFixed(2), y: (spot.y * CELL + Math.sin(angle) + 0.25).toFixed(2), class: 'name',
   });
   text.style.textAnchor = cos > 0.3 ? 'start' : cos < -0.3 ? 'end' : 'middle';
   text.textContent = name.length > 9 ? `${name.slice(0, 8)}…` : name;
@@ -97,12 +124,25 @@ function render() {
   const floor = $('floor');
   floor.replaceChildren();
   fitFloor(floor);
+  for (const feature of plan.roomFeatures) { // drawn first, so behind the tables
+    const g = svg('g', { transform: `translate(${feature.x * CELL + PAD} ${feature.y * CELL + PAD})` });
+    g.dataset.featureId = feature.id;
+    g.setAttribute('tabindex', '0');
+    g.append(svg('rect', { width: feature.width * CELL, height: feature.height * CELL, rx: 0.4, class: 'feature' }));
+    const label = svg('text', { x: (feature.width * CELL) / 2, y: (feature.height * CELL) / 2 + 0.4 });
+    label.textContent = feature.name;
+    g.append(label);
+    floor.append(g);
+  }
   for (const table of plan.tables) {
     const { confirmed, invited, seats } = tableCounts(plan, table);
     const g = svg('g', { transform: `translate(${table.x * CELL + PAD} ${table.y * CELL + PAD})` });
     g.dataset.tableId = table.id;
+    g.dataset.shape = table.shape;
+    g.dataset.turn = table.turn;
     g.setAttribute('tabindex', '0');
-    g.append(svg('circle', { r: 3, class: 'table' }));
+    g.append(tableOutline(table));
+    const spots = seatSpots(table);
     for (const [text, dy] of [[table.name, -0.3], [`${confirmed}/${seats} · ${invited}/${seats}`, 1.3]]) {
       const label = svg('text', { y: dy });
       label.textContent = text;
@@ -110,7 +150,6 @@ function render() {
     }
     if (tableFlagged(plan, table)) g.dataset.flagged = 'true';
     table.seats.forEach((seat, i) => {
-      const angle = (2 * Math.PI * i) / seats - Math.PI / 2;
       const name = guestName(seat.guestId);
       const shown = shownGuest(plan, seat);
       let label = name || 'empty';
@@ -123,7 +162,7 @@ function render() {
         state = 'taken declined';
       }
       const dot = svg('circle', {
-        cx: (4 * Math.cos(angle)).toFixed(2), cy: (4 * Math.sin(angle)).toFixed(2), r: 0.8,
+        cx: (spots[i].x * CELL).toFixed(2), cy: (spots[i].y * CELL).toFixed(2), r: SEAT_RADIUS * CELL,
         class: `seat ${state}`.trim(), 'aria-label': `Seat ${i + 1}: ${label}`,
       });
       dot.dataset.seatIndex = i;
@@ -132,7 +171,7 @@ function render() {
       const colour = shown && guestColour(plan, shown.id);
       if (colour) dot.style.fill = colour;
       g.append(dot);
-      if (shown) g.append(seatName(shown.name, angle));
+      if (shown) g.append(seatName(shown.name, spots[i]));
     });
     floor.append(g);
   }
@@ -292,6 +331,24 @@ function dragTable(event, tableEl) {
   });
 }
 
+// Drag a room feature the same way: it follows the finger, then snaps.
+function dragFeature(event, featureEl) {
+  const feature = plan.roomFeatures.find((f) => f.id === featureEl.dataset.featureId);
+  const scale = 1 / $('floor').getScreenCTM().a;
+  const base = [feature.x * CELL + PAD, feature.y * CELL + PAD];
+  track(event, {
+    onMove(e, dx, dy) {
+      featureEl.setAttribute('transform', `translate(${base[0] + dx * scale} ${base[1] + dy * scale})`);
+    },
+    onTap: () => openFeatureSheet(feature.id),
+    onDrop(e, dx, dy) {
+      if (!e) return render();
+      return attempt(() => moveRoomFeature(plan, feature.id, feature.x + (dx * scale) / CELL,
+        feature.y + (dy * scale) / CELL));
+    },
+  });
+}
+
 $('unseated').addEventListener('pointerdown', (event) => {
   const chip = event.target.closest('li[data-guest-id]');
   if (chip) dragGuest(event, chip.dataset.guestId, Boolean(guestTable(plan, chip.dataset.guestId)));
@@ -300,8 +357,10 @@ $('unseated').addEventListener('pointerdown', (event) => {
 $('floor').addEventListener('pointerdown', (event) => {
   const seatEl = event.target.closest('[data-seat-index]');
   const tableEl = event.target.closest('[data-table-id]');
+  const featureEl = event.target.closest('[data-feature-id]');
   if (seatEl?.dataset.guestId) dragGuest(event, seatEl.dataset.guestId, true);
   else if (tableEl) dragTable(event, tableEl);
+  else if (featureEl) dragFeature(event, featureEl);
 });
 
 // --- sheets and buttons --------------------------------------------------
@@ -331,6 +390,8 @@ function openTableSheet(tableId) {
   editingTable = tableId;
   $('table-name').value = table.name;
   $('table-seats').value = table.seats.length;
+  for (const radio of document.querySelectorAll('input[name=shape]')) radio.checked = radio.value === table.shape;
+  showTurn(table);
   renderSeatList(tableId);
   $('table-sheet').hidden = false;
 }
@@ -364,12 +425,49 @@ function renderSeatList(tableId) {
 $('table-sheet').addEventListener('submit', (event) => {
   event.preventDefault();
   $('table-sheet').hidden = true;
-  attempt(() => setSeatCount(renameTable(plan, editingTable, $('table-name').value),
-    editingTable, Number($('table-seats').value)));
+  const shape = document.querySelector('input[name=shape]:checked').value;
+  attempt(() => setShape(setSeatCount(renameTable(plan, editingTable, $('table-name').value),
+    editingTable, Number($('table-seats').value)), editingTable, shape));
+});
+function showTurn(table) {
+  $('table-turn').textContent = `Turn ↻ (now ${table.turn}°)`;
+}
+$('table-turn').addEventListener('click', () => {
+  attempt(() => turnTable(plan, editingTable));
+  showTurn(plan.tables.find((t) => t.id === editingTable));
 });
 $('table-delete').addEventListener('click', () => {
   $('table-sheet').hidden = true;
   attempt(() => deleteTable(plan, editingTable));
+});
+
+// --- Room feature sheet ----------------------------------------------------
+
+let editingFeature = null;
+
+function openFeatureSheet(featureId) {
+  const feature = plan.roomFeatures.find((f) => f.id === featureId);
+  editingFeature = featureId;
+  $('feature-name').value = feature.name;
+  $('feature-width').value = feature.width;
+  $('feature-height').value = feature.height;
+  $('feature-sheet').hidden = false;
+}
+
+$('feature-add').addEventListener('click', () => {
+  closeMenu();
+  change(addRoomFeature(plan));
+  openFeatureSheet(plan.roomFeatures.at(-1).id);
+});
+$('feature-sheet').addEventListener('submit', (event) => {
+  event.preventDefault();
+  $('feature-sheet').hidden = true;
+  attempt(() => editRoomFeature(plan, editingFeature, { name: $('feature-name').value,
+    width: Number($('feature-width').value), height: Number($('feature-height').value) }));
+});
+$('feature-delete').addEventListener('click', () => {
+  $('feature-sheet').hidden = true;
+  attempt(() => deleteRoomFeature(plan, editingFeature));
 });
 
 // --- Guest sheet -----------------------------------------------------------
@@ -538,7 +636,7 @@ $('open-file').addEventListener('change', async (event) => {
 $('restore').addEventListener('click', () => {
   closeMenu();
   attempt(() => {
-    const swapped = restorePrevious(plan, JSON.parse(localStorage.getItem(PREVIOUS_KEY)));
+    const swapped = restorePrevious(plan, upgradePlan(JSON.parse(localStorage.getItem(PREVIOUS_KEY))));
     localStorage.setItem(PREVIOUS_KEY, JSON.stringify(swapped.previous));
     return swapped.plan;
   });
@@ -607,6 +705,9 @@ document.addEventListener('keydown', (event) => {
   } else if (target.matches?.('g[data-table-id]')) {
     event.preventDefault();
     openTableSheet(target.dataset.tableId);
+  } else if (target.matches?.('g[data-feature-id]')) {
+    event.preventDefault();
+    openFeatureSheet(target.dataset.featureId);
   }
 });
 

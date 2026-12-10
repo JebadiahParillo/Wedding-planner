@@ -12,8 +12,9 @@ sharing a plan file, or keep one plan in step on both phones with live sync.
 - How it's built: [docs/architecture.md](docs/architecture.md), [docs/adr/](docs/adr/)
 - Flows: [docs/flows.md](docs/flows.md). Words: [GLOSSARY.md](GLOSSARY.md)
 - Being built: [live sync between the phones](docs/pitches/live-sync.md)
-  ([#20](https://github.com/JebadiahParillo/Wedding-planner/issues/20)).
-  Next, not yet bet: [table shapes and the room](docs/pitches/table-shapes.md).
+  ([#20](https://github.com/JebadiahParillo/Wedding-planner/issues/20)) and
+  [table shapes and the room](docs/pitches/table-shapes.md)
+  ([#15](https://github.com/JebadiahParillo/Wedding-planner/issues/15)).
   Hosting options: [docs/research/hosting.md](docs/research/hosting.md)
 
 ## Status
@@ -27,8 +28,10 @@ with scopes #8 to #12. What works:
   to change its name, Category or RSVP (invited, yes, no), or delete it.
 - People panel: Unseated, All or No RSVP yet, a Category filter, a count,
   and the People button hides it so the Floor plan gets the screen.
-- Tables: "Add table" opens Edit table (name, Seats, who sits where, a
-  Backup guest per Seat, delete). Drag a Table to move it; it snaps to a grid.
+- Tables: "Add table" opens Edit table (name, Seats, Shape, who sits where,
+  a Backup guest per Seat, delete). Shapes: round, long, square and head
+  table; changing shape keeps every Guest in their Seat, and plans from
+  before shapes open with round Tables. "Turn" turns a Table 45° a tap. Drag a Table to move it; it snaps to a grid.
   20 Tables fit on a phone screen.
 - The Floor plan shows each Guest's name beside their Seat; the − and +
   buttons zoom in so the names are easy to read (the zoom is remembered).
@@ -42,8 +45,11 @@ with scopes #8 to #12. What works:
 - Mac and PC: drag with the mouse; Tab to a Table or name and press Enter to
   open it, Escape to close. The Guest sheet's Table picker seats a Guest
   without dragging.
-- Menu: Share plan, Open plan (keeps the Previous plan), Categories,
-  Restore previous plan, and when the plan was last shared.
+- Room features: Menu, "Add room feature" puts a Dance floor on the Floor
+  plan, behind the Tables. Drag it; tap it to rename it (Stage, Bar…),
+  resize it in grid cells, or delete it.
+- Menu: Share plan, Open plan (keeps the Previous plan), Add room feature,
+  Categories, Restore previous plan, and when the plan was last shared.
 - Live sync (#21 to #25):
   Turn on sync gives a Sync link; Join sync on the other phone takes it.
   New sync link replaces a leaked one (the old one stops working); Stop sync

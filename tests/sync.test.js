@@ -7,7 +7,7 @@ import { memoryPlans } from '../server/memory.js';
 import {
   newSyncId, newSyncKey, syncLink, parseSyncLink, syncNow, stopSharing, syncStatus, watchPlan,
 } from '../app/sync.js';
-import { emptyPlan, addTable, renameTable, pasteGuests } from '../app/plan.js';
+import { emptyPlan, addTable, renameTable, pasteGuests, addRoomFeature, upgradePlan } from '../app/plan.js';
 
 // A fetch that talks to the real worker code, in memory.
 function server() {
@@ -75,6 +75,26 @@ test('a phone with no changes pulls the other phone\'s plan', async () => {
   assert.equal(out.plan.tables[0].name, 'From A');
   assert.deepEqual(out.base, out.plan);
   assert.equal(out.previous, null);
+});
+
+test('older synced plans are upgraded before pulling or merging room features', async () => {
+  const fetchFn = server();
+  const id = newSyncId();
+  const old = plan('Table 1');
+  old.version = 1;
+  delete old.roomFeatures;
+  delete old.tables[0].shape;
+  delete old.tables[0].turn;
+  await syncNow({ fetchFn, id, key: KEY, rev: 0, dirty: true, plan: old });
+  const pulled = await syncNow({ fetchFn, id, key: KEY, rev: 0, dirty: false, plan: emptyPlan() });
+  assert.deepEqual(pulled.plan, upgradePlan(old));
+  const mine = addRoomFeature(upgradePlan(old));
+  const theirs = renameTable(old, old.tables[0].id, 'Top');
+  await syncNow({ fetchFn, id, key: KEY, rev: 1, dirty: true, plan: theirs });
+  const merged = await syncNow({ fetchFn, id, key: KEY, rev: 1, dirty: true, plan: mine, base: old });
+  assert.equal(merged.plan.tables[0].name, 'Top');
+  assert.deepEqual(merged.plan.roomFeatures, mine.roomFeatures);
+  assert.equal(merged.plan.version, 2);
 });
 
 test('a phone already up to date gets nothing new', async () => {

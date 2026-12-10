@@ -79,7 +79,7 @@ async function send(fetchFn, url, init) {
 
 const REPLACED = 'This sync link was replaced. Ask your partner for the new one, or stop sync.';
 
-import { mergePlans } from './plan.js';
+import { mergePlans, upgradePlan } from './plan.js';
 
 // Two plans hold the same Guests, Tables and Categories (when each was
 // last changed doesn't count).
@@ -106,8 +106,8 @@ export async function syncNow({ fetchFn = fetch, id, key, rev, dirty, plan, base
     if (res.ok) return { rev: (await res.json()).rev, base: plan, plan: null, ...done };
     if (res.status !== 409) throw new Error(`Sync failed (${res.status})`);
     const saved = await res.json();
-    const theirs = await decrypt(key, saved.data);
-    const merged = mergePlans(base, plan, theirs);
+    const theirs = upgradePlan(await decrypt(key, saved.data));
+    const merged = mergePlans(base && upgradePlan(base), plan, theirs);
     const changedMine = !sameContent(merged.plan, plan) && !sameContent(plan, base ?? {});
     return { rev: saved.rev, base: theirs, plan: merged.plan,
       previous: changedMine ? plan : null, clashes: merged.clashes,
@@ -118,7 +118,7 @@ export async function syncNow({ fetchFn = fetch, id, key, rev, dirty, plan, base
   if (!res.ok) throw new Error(`Sync failed (${res.status})`);
   const saved = await res.json();
   if (saved.rev === rev) return { rev, base, plan: null, ...done };
-  const theirs = await decrypt(key, saved.data);
+  const theirs = upgradePlan(await decrypt(key, saved.data));
   return { rev: saved.rev, base: theirs, plan: theirs, ...done };
 }
 

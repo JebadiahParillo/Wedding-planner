@@ -15,9 +15,9 @@ function planWithGuests() {
   return { plan, categoryId };
 }
 
-test('an empty plan has version 1 and nothing in it', () => {
+test('an empty plan has version 2 and nothing in it', () => {
   const plan = emptyPlan();
-  assert.equal(plan.version, 1);
+  assert.equal(plan.version, 2);
   assert.deepEqual([plan.categories, plan.guests, plan.tables], [[], [], []]);
 });
 
@@ -96,13 +96,13 @@ test('a plan file round-trips to the same plan', () => {
   const text = toPlanFile(plan, '2026-12-09T20:00:00.000Z');
   const file = JSON.parse(text);
   assert.equal(file.format, 'wedding-plan');
-  assert.equal(file.version, 1);
+  assert.equal(file.version, 2);
   assert.equal(file.savedAt, '2026-12-09T20:00:00.000Z');
   assert.deepEqual(fromPlanFile(text), plan);
 });
 
 test('a newer plan file is refused', () => {
-  const text = JSON.stringify({ format: 'wedding-plan', version: 2, plan: emptyPlan() });
+  const text = JSON.stringify({ format: 'wedding-plan', version: 3, plan: emptyPlan() });
   assert.throws(() => fromPlanFile(text), /newer version/);
 });
 

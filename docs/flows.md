@@ -53,15 +53,28 @@ flowchart TD
   seatat & seatg & unseat & snap --> save[("Autosave to wp.plan")]
 ```
 
-## Setting up Tables (#9)
+## Setting up Tables (#9, shapes #16, turning #17)
 
 ```mermaid
 flowchart TD
-  add([Add table]) --> spot["plan.js: nextTableSpot<br/>first free spot, rows of four"] --> addt["plan.js: addTable (8 Seats)"] --> sheet
-  tap([Tap a Table]) --> sheet["Edit table sheet<br/>name, Seats, who sits where"]
-  sheet -- Done --> rules["plan.js: renameTable, setSeatCount<br/>more Seats: added at the end<br/>fewer: only empty Seats from the end, else a message"]
+  add([Add table]) --> spot["plan.js: nextTableSpot<br/>first spot in rows of four<br/>that no Table's footprint touches"] --> addt["plan.js: addTable (round, 8 Seats)"] --> sheet
+  tap([Tap a Table]) --> sheet["Edit table sheet<br/>name, Seats, Shape, who sits where"]
+  sheet -- Done --> rules["plan.js: renameTable, setSeatCount, setShape<br/>more Seats: added at the end<br/>fewer: only empty Seats from the end, else a message<br/>Shape: every Guest keeps their Seat"]
+  sheet -- "Turn ↻" --> turn["plan.js: turnTable<br/>+45°, 180° wraps to 0°<br/>Seats turn with the Table, labels stay upright"] --> save
   sheet -- "Delete table" --> del["plan.js: deleteTable<br/>its Guests become Unseated"]
-  rules & del --> save[("Autosave to wp.plan")] --> fit["Floor plan viewBox grows to fit<br/>the furthest Table"]
+  rules & del --> save[("Autosave to wp.plan")] --> draw["main.js draws each Table<br/>from plan.js: tableTop, seatSpots"] --> fit["Floor plan viewBox grows to fit<br/>every Table's footprint (tableSize)"]
+```
+
+## Room features (#18)
+
+```mermaid
+flowchart TD
+  add([Menu: Add room feature]) --> addf["plan.js: addRoomFeature<br/>6x4 Dance floor at the left,<br/>below every Table and room feature"] --> sheet
+  tap([Tap a room feature]) --> sheet["Room feature sheet<br/>name, width, height"]
+  drag([Drag a room feature]) --> move["plan.js: moveRoomFeature<br/>snaps to whole grid cells"]
+  sheet -- Done --> editf["plan.js: editRoomFeature<br/>a name, 1 to 40 cells each way"]
+  sheet -- Delete --> del["plan.js: deleteRoomFeature"]
+  move & editf & del --> save[("Autosave to wp.plan")] --> draw["Drawn behind the Tables;<br/>viewBox fits it too"]
 ```
 
 ## Guests, Categories and the People panel (#10)

@@ -4,7 +4,7 @@ summary: Pitch for Table shapes (round, long, square, head table), turning Table
 # Pitch: Table shapes and the room
 
 - Budget: small batch, up to 3 scopes; 2 sessions per scope
-- Shaped by: Claude for Jeb, 2026-12-09 (not yet bet)
+- Shaped by: Claude for Jeb, 2026-12-09; bet 2026-12-09
 - Tracker: [#15](https://github.com/JebadiahParillo/Wedding-planner/issues/15), scopes #16, #17, #18
 - Builds on: the MVP in PR #13 ([docs/pitches/mvp.md](mvp.md)), which cut
   "rectangle or custom table shapes" and "drawing the venue" as no-gos
@@ -27,7 +27,7 @@ A **Table** gets a **Shape**. Four, no more:
 
 | Shape | Seats go | Grows with seat count |
 | ----- | -------- | --------------------- |
-| Round (today's default) | evenly round the edge | no, the ring gets tighter |
+| Round (today's default) | evenly round the edge | only past 12 seats, so seats never overlap (built in #16) |
 | Long | down both long sides, alternating; none on the ends | yes, it gets longer |
 | Square | evenly over the four sides | no |
 | Head table | along one long side only, facing the room | yes, it gets longer |
@@ -65,7 +65,8 @@ A **Room feature** is a labelled shape on the **Floor plan** that holds no
 types. It is a rectangle with a name and a size in grid cells, drawn behind
 the tables, moved by drag like a table and edited in its own small sheet
 (name, width, height, delete). "Add" in the floor plan's toolbar offers Table
-or Room feature.
+or Room feature. (Built in #18 as "Add room feature" in the Menu instead, so
+the phone toolbar keeps three buttons; x, y is the top left corner.)
 
 ### Data
 
@@ -139,7 +140,7 @@ already entered changes. An app still on version 1 refuses a version 2 file
 
 ## Bet
 
-- Decision: not bet yet; Jeb decides.
+- Decision: bet by Jeb, 2026-12-09 ("resume the rest of the plans work"), built beside live sync.
 - Budget: 3 scopes; sequence: shapes, turning, room features.
 - Circuit breaker: done means the checks above; trips if a fourth scope is
   needed, a scope is still uphill after 2 sessions, or room features would

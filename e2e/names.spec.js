@@ -14,6 +14,19 @@ test('each table shows the names of its guests', async ({ page }) => {
   await expect(tables(page).nth(0).locator('text.name')).toHaveText(['Ann']);
 });
 
+test('guest names follow seats on a turned long table', async ({ page }) => {
+  await tables(page).nth(0).locator('.table').click();
+  const sheet = page.getByRole('form', { name: 'Edit table' });
+  await sheet.getByLabel('Long').check();
+  await sheet.getByRole('button', { name: /^Turn/ }).click();
+  await sheet.getByRole('button', { name: /^Turn/ }).click();
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  const dot = await seat(page, 0, 0).boundingBox();
+  const label = await tables(page).nth(0).locator('text.name').boundingBox();
+  expect(label.x).toBeGreaterThan(dot.x);
+  expect(Math.abs((label.y + label.height / 2) - (dot.y + dot.height / 2))).toBeLessThan(dot.width);
+});
+
 test('zoom in makes the floor plan bigger than the screen; zoom out fits it again', async ({ page }) => {
   const wrap = await page.locator('#floor-wrap').boundingBox();
   await page.getByRole('button', { name: 'Zoom in' }).click();
