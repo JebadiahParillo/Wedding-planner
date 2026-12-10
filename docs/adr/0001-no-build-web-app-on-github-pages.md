@@ -3,6 +3,9 @@ summary: The app is plain HTML, CSS and ES modules with no build step and no run
 ---
 # No-build web app on GitHub Pages
 
+Hosting superseded by [ADR 0005](0005-host-the-app-on-the-cloudflare-worker.md):
+the app now lives on the Cloudflare Worker. The no-build part stands.
+
 The MVP is a one-day bet for one iPhone, so the app is plain HTML, CSS and
 vanilla JavaScript ES modules in `app/`, served as is from GitHub Pages and
 cached by a hand-written service worker. No framework, no bundler, no runtime

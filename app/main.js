@@ -6,15 +6,22 @@ import {
   renameTable, setSeatCount, deleteTable, nextTableSpot, TABLE_STEP,
   addGuest, renameGuest, setCategory, setRsvp, deleteGuest, renameCategory, recolourCategory,
   deleteCategory, peopleList, guestTable, shownGuest, tableFlagged, backupChoices, setBackup,
-  restorePrevious, pasteIntoCategory, upgradePlan, setShape, seatSpots, tableTop, tableSize, turnTable,
+  restorePrevious, pasteIntoCategory, upgradePlan, mergePlans, guestSummary, setShape, seatSpots,
+  tableTop, tableSize, turnTable,
   addRoomFeature, moveRoomFeature, editRoomFeature, deleteRoomFeature,
   SEAT_RADIUS,
 } from './plan.js';
-import { newSyncId, newSyncKey, syncLink, parseSyncLink, syncNow } from './sync.js';
+import {
+  newSyncId, newSyncKey, syncLink, parseSyncLink, syncNow, stopSharing, syncStatus, watchPlan,
+} from './sync.js';
 
 const PLAN_KEY = 'wp.plan';
 const PREVIOUS_KEY = 'wp.previous';
-const SYNC_KEY = 'wp.sync'; // { id, key, rev, dirty } while sync is on
+// Where the app lives since #24 (the Cloudflare Worker). The old copy on
+// GitHub Pages points here; sync can't work there.
+const APP_HOME = 'https://wedding-planner.weddingplannerjs.workers.dev/';
+const ON_PAGES = location.hostname.endsWith('.github.io');
+const SYNC_KEY = 'wp.sync'; // { id, key, rev, base, dirty, waiting, syncedAt } while sync is on
 const COLOURS = ['#c0392b', '#2471a3', '#229954', '#b9770e', '#7d3c98', '#17a589'];
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -35,8 +42,8 @@ function change(next) {
   next.updatedAt = new Date().toISOString();
   show(next);
   if (sync) {
-    saveSync({ ...sync, dirty: true });
-    syncText = 'Changes waiting to sync';
+    saveSync({ ...sync, dirty: true, waiting: (sync.waiting ?? 0) + 1 });
+    syncFailed = {};
     syncSoon();
   }
 }
@@ -61,7 +68,7 @@ function say(text) {
 // --- drawing -------------------------------------------------------------
 
 const CELL = 2; // floor plan units per grid cell
-const PAD = 5; // room around a table's centre for its seats
+const PAD = 9; // room around a table's centre for its seats and names
 const MIN_COLUMNS = 4; // the floor plan is never narrower than a row of tables
 const EDGE = 0.4; // floor plan units kept clear round the outermost seats, for their outline
 const guestName = (id) => plan.guests.find((g) => g.id === id)?.name;
@@ -80,7 +87,9 @@ function fitFloor(floor) {
     right: (x + width) * CELL + PAD + EDGE, bottom: (y + height) * CELL + PAD + EDGE });
   const edges = [...plan.tables.map((t) => {
     const { width, height } = tableSize(t);
-    return box(t.x - width / 2, t.y - height / 2, width, height);
+    const names = 2.5;
+    return box(t.x - width / 2 - names, t.y - height / 2 - names,
+      width + 2 * names, height + 2 * names);
   }), ...plan.roomFeatures.map((f) => box(f.x, f.y, f.width, f.height))];
   const x0 = Math.min(0, ...edges.map((e) => e.left));
   const y0 = Math.min(0, ...edges.map((e) => e.top));
@@ -97,6 +106,18 @@ function tableOutline(table) {
   if (table.shape === 'round') return svg('circle', { r: (width / 2) * CELL, class: 'table' });
   return svg('rect', { x: (-width / 2) * CELL, y: (-height / 2) * CELL, width: width * CELL,
     height: height * CELL, rx: 0.3, class: 'table', transform: `rotate(${table.turn})` });
+}
+
+// A guest's name just outside their seat, reading away from the table.
+function seatName(name, spot) {
+  const angle = Math.atan2(spot.y, spot.x);
+  const cos = Math.cos(angle);
+  const text = svg('text', {
+    x: (spot.x * CELL + cos).toFixed(2), y: (spot.y * CELL + Math.sin(angle) + 0.25).toFixed(2), class: 'name',
+  });
+  text.style.textAnchor = cos > 0.3 ? 'start' : cos < -0.3 ? 'end' : 'middle';
+  text.textContent = name.length > 9 ? `${name.slice(0, 8)}…` : name;
+  return text;
 }
 
 function render() {
@@ -146,9 +167,11 @@ function render() {
       });
       dot.dataset.seatIndex = i;
       if (name) dot.dataset.guestId = seat.guestId;
+      if (shown) dot.dataset.shownId = shown.id;
       const colour = shown && guestColour(plan, shown.id);
       if (colour) dot.style.fill = colour;
       g.append(dot);
+      if (shown) g.append(seatName(shown.name, spots[i]));
     });
     floor.append(g);
   }
@@ -204,15 +227,21 @@ document.addEventListener('touchmove', (e) => { if (dragging) e.preventDefault()
 // Name chips allow vertical panning (touch-action: pan-y), so moving a finger
 // up or down the People panel scrolls it and the browser cancels the drag;
 // moving sideways pulls the name out towards the floor plan.
-function track(event, { onMove, onDrop, onTap, sideways = false }) {
+function track(event, { onMove, onDrop, onTap, onHold, sideways = false }) {
   const el = event.currentTarget;
   const x0 = event.clientX;
   const y0 = event.clientY;
   let moved = false;
+  let held = false;
   if (event.pointerType === 'mouse') event.preventDefault(); // no text selection
+  // Press and hold (a finger that stays still) shows the tip instead of a tap.
+  const holdTimer = onHold && event.pointerType !== 'mouse'
+    ? setTimeout(() => { held = true; onHold(); }, 500) : null;
   el.setPointerCapture(event.pointerId);
   const move = (e) => {
     if (!moved && Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return;
+    clearTimeout(holdTimer);
+    if (held) return undefined;
     if (!moved && sideways && e.pointerType !== 'mouse'
       && Math.abs(e.clientY - y0) > Math.abs(e.clientX - x0)) return stop(); // a scroll
     moved = true;
@@ -220,6 +249,7 @@ function track(event, { onMove, onDrop, onTap, sideways = false }) {
     onMove(e, e.clientX - x0, e.clientY - y0);
   };
   const stop = () => {
+    clearTimeout(holdTimer);
     dragging = false;
     el.removeEventListener('pointermove', move);
     el.removeEventListener('pointerup', end);
@@ -228,6 +258,7 @@ function track(event, { onMove, onDrop, onTap, sideways = false }) {
   };
   const end = (e) => {
     stop();
+    if (held) return hideTip();
     if (e.type !== 'pointerup') return onDrop(null);
     if (!moved) return onTap?.();
     return onDrop(e, e.clientX - x0, e.clientY - y0);
@@ -251,6 +282,7 @@ function dragGuest(event, guestId, fromSeat) {
   let ghost = null;
   track(event, {
     sideways: event.currentTarget.id === 'unseated',
+    onHold: () => showTip(guestId, event.clientX, event.clientY),
     onTap: () => openGuestSheet(guestId),
     onMove(e) {
       if (!ghost) {
@@ -620,6 +652,42 @@ $('replace-ok').addEventListener('click', () => {
   $('replace-sheet').hidden = true;
 });
 
+// --- tip: a guest's category on hover (mouse) or press and hold (finger) ---
+
+function showTip(guestId, x, y) {
+  const tip = $('tip');
+  tip.textContent = guestSummary(plan, guestId);
+  tip.hidden = false;
+  tip.style.left = `${Math.min(x, window.innerWidth - tip.offsetWidth - 8)}px`;
+  tip.style.top = `${Math.max(8, y - tip.offsetHeight - 16)}px`;
+}
+function hideTip() { $('tip').hidden = true; }
+
+document.addEventListener('pointerover', (e) => {
+  if (e.pointerType !== 'mouse' || dragging) return;
+  const el = e.target.closest?.('li[data-guest-id], [data-seat-index][data-shown-id]');
+  if (el) showTip(el.dataset.shownId || el.dataset.guestId, e.clientX, e.clientY);
+  else hideTip();
+});
+
+// --- zoom ------------------------------------------------------------------
+
+const ZOOMS = [1, 1.5, 2.25, 3.4];
+const ZOOM_KEY = 'wp.zoom';
+let zoom = Math.max(0, ZOOMS.indexOf(Number(localStorage.getItem(ZOOM_KEY))));
+
+function applyZoom() {
+  const size = `${ZOOMS[zoom] * 100}%`;
+  $('floor').style.width = size;
+  $('floor').style.height = size;
+  $('zoom-out').disabled = zoom === 0;
+  $('zoom-in').disabled = zoom === ZOOMS.length - 1;
+  localStorage.setItem(ZOOM_KEY, String(ZOOMS[zoom]));
+}
+$('zoom-in').addEventListener('click', () => { zoom = Math.min(zoom + 1, ZOOMS.length - 1); applyZoom(); });
+$('zoom-out').addEventListener('click', () => { zoom = Math.max(zoom - 1, 0); applyZoom(); });
+applyZoom();
+
 // --- keyboard (Mac and PC) ----------------------------------------------------
 
 // Enter or Space opens what a tap opens; Escape closes sheets and the menu.
@@ -648,7 +716,35 @@ document.addEventListener('keydown', (event) => {
 let sync = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null');
 let syncing = null;
 let syncTimer = null;
-let syncText = '';
+let syncFailed = {}; // { offline } or { error } from the last round
+let syncAgain = false; // asked for while a round was out
+let live = null; // the open socket that hears new revisions (#25)
+let liveTimer = null;
+let liveDelay = 1000;
+
+// While the app is open and synced, listen for the other phone's pushes.
+// A dropped socket retries, waiting longer each time, up to a minute.
+function watchLive() {
+  if (!sync || ON_PAGES || live || document.visibilityState !== 'visible') return;
+  const { id } = sync;
+  clearTimeout(liveTimer);
+  live = watchPlan({ pageUrl: location.href, id,
+    onRev: (rev) => {
+      liveDelay = 1000;
+      if (sync?.id === id && rev !== sync.rev) runSync();
+    },
+    onClose: () => {
+      live = null;
+      liveTimer = setTimeout(watchLive, liveDelay);
+      liveDelay = Math.min(liveDelay * 2, 60_000);
+    } });
+}
+
+function stopLive() {
+  clearTimeout(liveTimer);
+  live?.close();
+  live = null;
+}
 
 function saveSync(next) {
   sync = next;
@@ -663,38 +759,45 @@ function syncSoon() {
 
 // One round at a time; a change made during a round starts another after it.
 async function runSync() {
+  if (syncing) syncAgain = true;
   if (!sync || syncing) return syncing;
   const sent = plan;
-  const { id, key, rev, dirty } = sync;
-  syncing = syncNow({ id, key, rev, dirty, plan: sent })
+  const { id, key, rev, dirty, base = null, waiting = 0 } = sync;
+  syncing = syncNow({ id, key, rev, dirty, plan: sent, base })
     .then((out) => {
       if (!sync || sync.id !== id) return;
       const changedSince = plan !== sent;
-      if (out.lost) {
-        localStorage.setItem(PREVIOUS_KEY, JSON.stringify(out.lost));
-        say('Your partner changed the plan at the same time. Theirs was kept; yours is the previous plan in the menu.');
+      if (out.previous) localStorage.setItem(PREVIOUS_KEY, JSON.stringify(out.previous));
+      if (out.clashes.length) {
+        say(`Your partner also changed ${listNames(out.clashes)}; their change was kept. `
+          + 'Your plan from before is the previous plan in the menu.');
       }
-      if (out.plan && !changedSince) show(upgradePlan(out.plan));
-      // Edited while the round was out: keep the old revision so the next
-      // push is checked against what the other phone sent.
-      const behind = out.plan && changedSince;
-      saveSync({ id, key, rev: behind ? rev : out.rev, dirty: changedSince });
-      syncText = `Synced at ${new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+      // Edits made while the round was out are merged onto what came back.
+      if (out.plan) show(changedSince ? mergePlans(sent, plan, out.plan).plan : out.plan);
+      // Changes are no longer waiting once pushed; a merge still to push keeps them.
+      saveSync({ ...sync, rev: out.rev, base: out.base, dirty: out.dirty || changedSince,
+        waiting: out.dirty ? sync.waiting : sync.waiting - waiting, syncedAt: new Date().toISOString() });
+      syncFailed = {};
     })
-    .catch((err) => { syncText = err.message; })
+    .catch((err) => { syncFailed = err.offline ? { offline: true } : { error: err.message }; })
     .finally(() => {
       syncing = null;
       showSyncStatus();
-      if (sync?.dirty) syncSoon();
+      if (sync?.dirty || syncAgain) syncSoon();
+      syncAgain = false;
     });
   return syncing;
 }
 
+function listNames(names) {
+  return names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}
+
 function showSyncStatus() {
-  $('sync-on').hidden = Boolean(sync);
-  $('sync-show').hidden = !sync;
-  $('sync-status').hidden = !sync;
-  $('sync-status').textContent = syncText || 'Not synced yet';
+  $('sync-join').hidden = ON_PAGES;
+  $('sync-on').hidden = Boolean(sync) || ON_PAGES;
+  for (const id of ['sync-show', 'sync-new', 'sync-stop', 'sync-status']) $(id).hidden = !sync;
+  if (sync) $('sync-status').textContent = syncStatus({ ...sync, ...syncFailed });
 }
 
 function openSyncSheet() {
@@ -704,9 +807,34 @@ function openSyncSheet() {
 
 $('sync-on').addEventListener('click', async () => {
   closeMenu();
-  saveSync({ id: newSyncId(), key: newSyncKey(), rev: 0, dirty: true });
+  saveSync({ id: newSyncId(), key: newSyncKey(), rev: 0, dirty: true, waiting: 0 });
   openSyncSheet();
   await runSync();
+  stopLive();
+  watchLive();
+});
+// A new id and key; the old shared plan is deleted so its link stops working.
+$('sync-new').addEventListener('click', async () => {
+  closeMenu();
+  try {
+    await stopSharing(sync);
+  } catch (err) {
+    say(err.message);
+    return;
+  }
+  saveSync({ id: newSyncId(), key: newSyncKey(), rev: 0, dirty: true, waiting: 0 });
+  syncFailed = {};
+  openSyncSheet();
+  await runSync();
+});
+// Only this phone stops; the shared plan stays for the other phone.
+$('sync-stop').addEventListener('click', () => {
+  closeMenu();
+  saveSync(null);
+  stopLive();
+  syncFailed = {};
+  showSyncStatus();
+  say('Sync is off on this phone. The plan stays here, and your partner can keep using the link.');
 });
 $('sync-show').addEventListener('click', () => {
   closeMenu();
@@ -741,27 +869,45 @@ $('join-sheet').addEventListener('submit', async (event) => {
     const { id, key } = parseSyncLink($('join-link').value);
     const out = await syncNow({ id, key, rev: 0, dirty: false, plan });
     localStorage.setItem(PREVIOUS_KEY, JSON.stringify(plan));
-    saveSync({ id, key, rev: out.rev, dirty: false });
+    saveSync({ id, key, rev: out.rev, base: out.base, dirty: false, waiting: 0,
+      syncedAt: new Date().toISOString() });
     show(out.plan);
     $('join-sheet').hidden = true;
     say('');
-    syncText = 'Synced just now';
+    syncFailed = {};
     showSyncStatus();
+    stopLive();
+    watchLive();
   } catch (err) {
     say(err.message);
   }
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') runSync();
+  if (document.visibilityState === 'visible') {
+    runSync();
+    watchLive();
+  } else {
+    stopLive();
+  }
 });
-window.addEventListener('online', () => runSync());
+window.addEventListener('online', () => {
+  runSync();
+  stopLive();
+  watchLive();
+});
 
+if (ON_PAGES) {
+  $('moved-link').href = APP_HOME;
+  $('moved-link').textContent = APP_HOME.replace(/^https:\/\//, '').replace(/\/$/, '');
+  $('moved').hidden = false;
+}
 render();
 showSyncStatus();
 runSync();
+watchLive();
 // A Sync link opened in this browser offers to join it.
-if (!sync && /#sync=/.test(location.hash)) {
+if (!sync && !ON_PAGES && /#sync=/.test(location.hash)) {
   $('join-link').value = location.href;
   $('join-sheet').hidden = false;
 }

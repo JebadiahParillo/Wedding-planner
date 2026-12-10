@@ -79,5 +79,5 @@ The link that joins a phone to the **Couple**'s shared **Plan**; it holds the ke
 _Avoid_: invite, share link, code
 
 **Previous plan**:
-The **Plan** as it was before the last **Plan file** replaced it, kept so it can be restored.
+The **Plan** as it was before the last **Plan file**, joining a **Sync link** or a merge with the other phone replaced it, kept so it can be restored.
 _Avoid_: backup, undo
