@@ -25,5 +25,6 @@ test('debug turned-table name positions', async ({ page, browserName }, info) =>
       ctm: (() => { const m = g.getScreenCTM(); return [m.a, m.e, m.f]; })(), seats: g.querySelectorAll('circle.seat').length };
   });
   const pw = { dot: await seat(page, 0, 0).boundingBox(), label: await tables(page).nth(0).locator('text.name').boundingBox() };
-  console.log(`WPDEBUG ${info.project.name} ${browserName}`, JSON.stringify({ before, after, pw }));
+  // CI's github reporter hides console output of passing tests, so fail to show it.
+  throw new Error(`WPDEBUG ${info.project.name} ${browserName} ${JSON.stringify({ before, after, pw })}`);
 });
