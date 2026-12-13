@@ -113,9 +113,10 @@ function seatName(name, spot) {
   const angle = Math.atan2(spot.y, spot.x);
   const cos = Math.cos(angle);
   const text = svg('text', {
-    x: (spot.x * CELL + cos).toFixed(2), y: (spot.y * CELL + Math.sin(angle) + 0.25).toFixed(2), class: 'name',
+    x: (spot.x * CELL + cos).toFixed(2), y: (spot.y * CELL + Math.sin(angle) + 0.25).toFixed(2),
+    // A class, not style.textAnchor: WebKit ignores that property (#floor text sets middle).
+    class: `name ${cos > 0.3 ? 'start' : cos < -0.3 ? 'end' : 'middle'}`,
   });
-  text.style.textAnchor = cos > 0.3 ? 'start' : cos < -0.3 ? 'end' : 'middle';
   text.textContent = name.length > 9 ? `${name.slice(0, 8)}…` : name;
   return text;
 }
