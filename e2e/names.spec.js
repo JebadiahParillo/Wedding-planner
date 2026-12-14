@@ -21,8 +21,14 @@ test('guest names follow seats on a turned long table', async ({ page }) => {
   await sheet.getByRole('button', { name: /^Turn/ }).click();
   await sheet.getByRole('button', { name: /^Turn/ }).click();
   await sheet.getByRole('button', { name: 'Done' }).click();
-  const dot = await seat(page, 0, 0).boundingBox();
-  const label = await tables(page).nth(0).locator('text.name').boundingBox();
+  // getBoundingClientRect, not boundingBox(): Playwright's WebKit reports an SVG
+  // text's box at its group's origin (CI, 2026-12-13), though the page draws it right.
+  const box = (locator) => locator.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.x, y: r.y, width: r.width, height: r.height };
+  });
+  const dot = await box(seat(page, 0, 0));
+  const label = await box(tables(page).nth(0).locator('text.name'));
   expect(label.x).toBeGreaterThan(dot.x);
   expect(Math.abs((label.y + label.height / 2) - (dot.y + dot.height / 2))).toBeLessThan(dot.width);
 });
