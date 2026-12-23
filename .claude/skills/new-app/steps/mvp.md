@@ -10,9 +10,11 @@ app.
 2. **Scopes** with `/to-tickets`. Each scope is a slice a user could see,
    built on the skeleton, not a layer ("accounts", not "database"). Order:
    riskiest first, usually the outside service the app depends on.
-3. **Build** one scope per fresh thread or session: `/implement`, or `/tdd`
-   when the seam is unclear. Sonnet for routine scopes. Commit per scope
-   with the tracker ID. Independent scopes can run in parallel threads.
+3. **Build** one scope per fresh thread or session with `/run-scope`: it
+   writes the failing test, builds on Sonnet or a local model (`local-ok`
+   scopes), and stops at an open PR. Commit per scope with the tracker ID.
+   One scope at a time, so the person can follow along; the next starts
+   when its PR is merged or a routine picks it up.
 4. **Each scope ends** with `scripts/check` green, the reviewer pass, its
    docs and flow charts updated (`/ship`'s docs step), and the change
    deployed to staging.

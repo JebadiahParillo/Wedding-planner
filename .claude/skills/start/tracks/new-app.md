@@ -12,7 +12,7 @@ Small MVPs may run phases back to back; see "Fast path" below.
 | 2 Shape (if needed) | `/shape` on the MVP by its "Shape only if" rule; otherwise the brief's budget and breaker are the bet | Opus · high | Pitch with a `## Bet` section, or "Shaping skipped" in the brief |
 | 3 Architecture | `/new-app architecture`, `/verify-reality` | Opus · high | `docs/architecture.md` with a Mermaid chart of the parts, first ADRs, GLOSSARY.md |
 | 4 Repo setup | `/new-app repo`, then `/setup-repo` | Sonnet · medium | Walking skeleton deployed, `scripts/check` and CI green, README and `docs/` with flow charts |
-| 5 MVP in scopes | `/new-app mvp`: `/to-spec`, `/to-tickets`, per scope `/implement` or `/tdd`, docs per scope | Opus plans, Sonnet builds | Every MVP scope merged with evidence and its docs |
+| 5 MVP in scopes | `/new-app mvp`: `/to-spec`, `/to-tickets`, then `/run-scope` per scope, docs per scope | Opus plans, Sonnet or the local model builds | Every MVP scope merged with evidence and its docs |
 | 6 Ship | `/workflow-audit`, `/ship`, first users, `/harden retro` | Haiku · low, Sonnet for the retro | Audit clean, docs complete, live for real users; next work uses the other tracks |
 
 ## Bootstrap (phase 0)
@@ -71,6 +71,9 @@ to type it in a fresh thread or session rather than running its steps here.
   remembers a skipped step. `/workflow-audit` lists each phase's evidence
   as done, missing or not yet due; run it when a phase starts and before
   ship.
+- **AI brain (optional).** If you keep one, start tracking the app once
+  the brief is merged, and offer a `checkpoint` as each phase's thread
+  ends ([Using an AI brain](https://jebadiahparillo.github.io/ai-workflow/docs/ai-brain/)).
 - **After ship,** this track is done. New work is a small feature, a big
   feature or a bug.
 

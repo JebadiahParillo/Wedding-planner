@@ -5,8 +5,8 @@ description: Fix a bug or find the cause of one, from a tracker ticket or a repo
 
 # Bug hunt
 
-**Model:** Sonnet at medium effort for a clear bug; Opus at high for one you
-can't explain. **Tokens:** one session; grep and read slices, don't read
+**Model:** `opusplan` at medium effort for a clear bug (Opus plans, Sonnet
+fixes); Opus at high for one you can't explain. **Tokens:** one session; grep and read slices, don't read
 whole modules; at most one subagent, for a noisy log or test sweep.
 
 1. **Read the report.** From a ticket, use `/tracker-sync`. Describe what each
@@ -41,3 +41,5 @@ whole modules; at most one subagent, for a noisy log or test sweep.
    that now guards it, and how to verify. Mark it fixed only after merge,
    with the user's OK.
 8. **Harden.** If this kind of bug could happen again elsewhere, `/harden`.
+9. **AI brain (optional).** If one tracks this project, offer a
+   `checkpoint` once the fix's PR is open or merged.
