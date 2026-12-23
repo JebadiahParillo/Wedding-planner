@@ -2,6 +2,8 @@
 name: shape
 description: Shape Up for big features, used only when the work isn't settled yet. Plain /shape writes a pitch; "/shape bet" sets its budget; "/shape hill" shows progress per scope.
 disable-model-invocation: true
+model: opus
+effort: high
 ---
 
 # Shape

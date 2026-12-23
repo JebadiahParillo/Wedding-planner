@@ -24,5 +24,9 @@ description: Start any new piece of work. Picks the track (small feature, big fe
 4. If the repo has no `scripts/check` or `.claude/settings.json`, say so and
    offer `/setup-repo` first. Don't run it without the user's OK. (New
    application: skip this; its phase 4 runs `/setup-repo`.)
-5. Tell the user the track you picked in one line, then follow its steps.
+5. **AI brain (optional).** If this session also has an AI brain repo
+   checked out with a state page for this project, offer in one line to
+   `resume <project>` from it first. No brain: skip this. See
+   [Using an AI brain](https://jebadiahparillo.github.io/ai-workflow/docs/ai-brain/).
+6. Tell the user the track you picked in one line, then follow its steps.
    Don't read the other tracks.

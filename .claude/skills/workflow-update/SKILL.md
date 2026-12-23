@@ -2,6 +2,8 @@
 name: workflow-update
 description: Research what's new in Claude and AI-assisted engineering, propose dated, sourced changes to the ai-workflow repo, and open a PR. Meant to run monthly as a scheduled task.
 disable-model-invocation: true
+model: sonnet
+effort: medium
 ---
 
 # Workflow update
